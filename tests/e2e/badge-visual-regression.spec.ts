@@ -21,10 +21,10 @@ test.describe("EscrowStatusBadge visual regression", () => {
       const row = page.locator(`text=${status}`).first();
       await expect(row).toBeVisible();
 
-      // EscrowStatusBadge renders "Status updated to: …" inside a plain div
-      // with aria-live (no role="status"), so locate it by its label text.
-      const badge = row.locator("..").getByText(/Status updated to:/);
+      // EscrowStatusBadge renders only the status label with role="status".
+      const badge = row.locator("..").getByRole("status");
       await expect(badge).toBeVisible();
+      await expect(badge).toHaveText(status);
 
       await expect(badge).toHaveScreenshot(`badge-${status.toLowerCase()}.png`, {
         maxDiffPixelRatio: 0.02,
