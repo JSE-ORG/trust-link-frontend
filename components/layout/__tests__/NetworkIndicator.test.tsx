@@ -12,6 +12,19 @@ vi.mock("@/components/wallet/WalletConnectButton", () => ({
   default: () => <button type="button">Connect Wallet</button>,
 }));
 
+vi.mock("@/components/providers/NotificationProvider", () => ({
+  useNotifications: () => ({
+    notifications: [],
+    unreadCount: 0,
+    markAsRead: vi.fn(),
+    markAllAsRead: vi.fn(),
+    isLoading: false,
+    error: null,
+    hasLoaded: true,
+    refetch: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
 Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: vi.fn().mockImplementation((query: string) => ({

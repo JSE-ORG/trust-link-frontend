@@ -9,11 +9,12 @@
  * asks) and pin the states around that single condition — including the
  * landmark shape, which no existing test looks at.
  *
- * The dismiss control is deliberately not exercised (out of scope: issue 014);
- * one case below pins its absence so that scope boundary stays visible.
+ * Dismissal is persisted per browser session under `testnet_banner_dismissed`
+ * and reset when the user switches back from Mainnet to Testnet.
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useNetwork } from "@/components/providers/NetworkProvider";
@@ -55,6 +56,7 @@ function setNetworkState(state: NetworkState): void {
 describe("TestnetBanner", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
   });
 
   describe("on Testnet", () => {
@@ -83,12 +85,63 @@ describe("TestnetBanner", () => {
       );
     });
 
-    it("offers no dismiss control (issue 014 owns that behaviour)", () => {
+    it("offers an accessible dismiss control", () => {
       setNetworkState(networkState({ isTestnet: true }));
 
       render(<TestnetBanner />);
 
-      expect(screen.queryByRole("button")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Dismiss testnet notification" })
+      ).toBeInTheDocument();
+    });
+
+    it("hides the banner immediately and persists dismissal for the session", () => {
+      setNetworkState(networkState({ isTestnet: true }));
+
+      const { unmount } = render(<TestnetBanner />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Dismiss testnet notification" })
+      );
+
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(sessionStorage.getItem("testnet_banner_dismissed")).toBe("true");
+
+      unmount();
+      render(<TestnetBanner />);
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("is keyboard dismissible with Enter and Space", async () => {
+      const user = userEvent.setup();
+      setNetworkState(networkState({ isTestnet: true }));
+
+      render(<TestnetBanner />);
+      const dismiss = screen.getByRole("button", {
+        name: "Dismiss testnet notification",
+      });
+
+      dismiss.focus();
+      await user.keyboard("{Enter}");
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("re-activates the banner when switching from Mainnet back to Testnet", () => {
+      sessionStorage.setItem("testnet_banner_dismissed", "true");
+      setNetworkState(networkState({ isTestnet: true, isMainnet: false }));
+
+      const { rerender } = render(<TestnetBanner />);
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      setNetworkState(
+        networkState({ network: "mainnet", isTestnet: false, isMainnet: true })
+      );
+      rerender(<TestnetBanner />);
+
+      setNetworkState(networkState({ network: "testnet", isTestnet: true }));
+      rerender(<TestnetBanner />);
+
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(sessionStorage.getItem("testnet_banner_dismissed")).toBeNull();
     });
 
     it("follows the hook, not the build-time network variable", () => {

@@ -10,6 +10,18 @@ vi.mock("@/components/providers/NetworkProvider", () => ({
   useNetwork: () => ({ toggleNetwork: vi.fn(), isMainnet: false }),
 }));
 vi.mock("@/components/ui/ThemeToggle", () => ({ default: () => <button>Theme</button> }));
+vi.mock("@/components/providers/NotificationProvider", () => ({
+  useNotifications: () => ({
+    notifications: [],
+    unreadCount: 0,
+    markAsRead: vi.fn(),
+    markAllAsRead: vi.fn(),
+    isLoading: false,
+    error: null,
+    hasLoaded: true,
+    refetch: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
 vi.mock("@/components/wallet/WalletConnectButton", () => ({
   default: ({ variant }: { variant?: string }) => (
     <button data-testid="wallet-connect-button" data-variant={variant}>
@@ -33,6 +45,7 @@ describe("desktop navigation", () => {
     }
     expect(screen.getByRole("switch")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Theme" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
 
     // Verifies wallet connect button is rendered in the desktop navbar with compact variant
     const walletBtn = screen.getByTestId("wallet-connect-button");

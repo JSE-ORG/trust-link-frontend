@@ -21,6 +21,19 @@ vi.mock("@/components/ui/ThemeToggle", () => ({
   default: () => <button type="button">Theme</button>,
 }));
 
+vi.mock("@/components/providers/NotificationProvider", () => ({
+  useNotifications: () => ({
+    notifications: [],
+    unreadCount: 0,
+    markAsRead: vi.fn(),
+    markAllAsRead: vi.fn(),
+    isLoading: false,
+    error: null,
+    hasLoaded: true,
+    refetch: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
 describe("Navbar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -86,5 +99,10 @@ describe("Navbar", () => {
   it("renders the ThemeToggle", () => {
     render(<Navbar />);
     expect(screen.getByText("Theme")).toBeInTheDocument();
+  });
+
+  it("renders the notification bell in the header actions", () => {
+    render(<Navbar />);
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
 });

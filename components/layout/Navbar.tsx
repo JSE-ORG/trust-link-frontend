@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import NotificationBell from "@/components/notifications/NotificationBell";
 import { useNetwork } from "@/components/providers/NetworkProvider";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import WalletConnectButton from "@/components/wallet/WalletConnectButton";
@@ -84,6 +85,7 @@ export default function Navbar() {
             </span>
           </button>
           <ThemeToggle />
+          <NotificationBell />
         </div>
       </div>
     </header>
