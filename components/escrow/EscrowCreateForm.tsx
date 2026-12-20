@@ -14,6 +14,9 @@ import {
   shippingOptions,
   type ShippingWindow,
 } from "@/lib/validations";
+import { formatUSDC } from "@/utils/currency";
+
+const PLATFORM_FEE_PERCENT = 1.5;
 
 export default function EscrowCreateForm() {
   const [values, setValues] = useState<EscrowCreateValues>({
@@ -113,6 +116,11 @@ export default function EscrowCreateForm() {
     toast.success("QR code downloaded");
   };
 
+  const parsedAmount = Number(values.priceUSDC);
+  const amount = Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0;
+  const platformFee = (amount * PLATFORM_FEE_PERCENT) / 100;
+  const netPayout = amount - platformFee;
+
   return (
     <div className="mx-auto w-full max-w-2xl rounded-[32px] border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-8">
       <form onSubmit={onSubmit} className="space-y-5">
@@ -142,6 +150,28 @@ export default function EscrowCreateForm() {
             className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-zinc-950 outline-none ring-0 transition focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:focus-visible:ring-zinc-300"
           />
         </FormField>
+
+        <div
+          aria-live="polite"
+          className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/60"
+        >
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-zinc-600 dark:text-zinc-400">
+              Platform fee ({PLATFORM_FEE_PERCENT}%)
+            </span>
+            <span className="font-medium text-zinc-900 dark:text-zinc-100">
+              {formatUSDC(platformFee)}
+            </span>
+          </div>
+          <div className="mt-2 flex items-center justify-between border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
+            <span className="font-medium text-zinc-900 dark:text-zinc-100">
+              Net payout
+            </span>
+            <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+              {formatUSDC(netPayout)}
+            </span>
+          </div>
+        </div>
 
         <FormField
           label="Description"
