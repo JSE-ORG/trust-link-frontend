@@ -6,11 +6,13 @@ import {
   LEGACY_SESSION_EXPIRED_EVENTS,
   LEGACY_STORAGE_KEYS,
   MIN_SESSION_REFRESH_DELAY_MS,
+  PROFILE_STORAGE_KEYS,
   PUBLIC_KEY_STORAGE_KEY,
   SESSION_EXPIRED_EVENT,
   SESSION_KEY,
   SESSION_REFRESH_LEAD_MS,
   SESSION_STORAGE_KEYS,
+  SUBSCRIPTION_CACHE_KEY,
 } from "./session";
 
 const NOW = 1_700_000_000_000;
@@ -97,6 +99,13 @@ describe("handleSessionExpired", () => {
   it("clears all session storage keys in localStorage and legacy keys in sessionStorage", () => {
     window.localStorage.setItem(SESSION_KEY, "test-jwt");
     window.localStorage.setItem(PUBLIC_KEY_STORAGE_KEY, "test-public-key");
+    window.localStorage.setItem(
+      SUBSCRIPTION_CACHE_KEY,
+      JSON.stringify({ plan: "PRO", ts: Date.now() }),
+    );
+    for (const key of PROFILE_STORAGE_KEYS) {
+      window.localStorage.setItem(key, JSON.stringify({ businessName: "Shop" }));
+    }
     for (const key of LEGACY_STORAGE_KEYS) {
       window.localStorage.setItem(key, "legacy-local-val");
       window.sessionStorage.setItem(key, "legacy-session-val");

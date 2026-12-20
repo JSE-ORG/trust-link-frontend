@@ -307,6 +307,21 @@
       "descriptionRequired": "Description is required.",
       "descriptionTooLong": "Description must be {{max}} characters or fewer.",
       "shippingWindowInvalid": "Select a valid shipping window."
+    },
+    "share": {
+      "title": "Escrow Link Generated!",
+      "description": "Share this link with your buyer so they can securely pay.",
+      "linkCopied": "Link copied!",
+      "copyFailed": "Failed to copy",
+      "shareButton": "Share",
+      "copyLink": "Copy Link",
+      "copied": "Copied!",
+      "copyAriaLabel": "Copy link to clipboard",
+      "copiedAriaLabel": "Link copied to clipboard",
+      "whatsapp": "WhatsApp",
+      "nativeTitle": "TrustLink Payment",
+      "nativeText": "Pay for your order securely using TrustLink",
+      "whatsappMessage": "Pay for your order securely using TrustLink: {{url}}"
     }
   },
   "pricing": {
@@ -324,6 +339,36 @@
       "checking": "Checking...",
       "connectionRestored": "Connection restored. You are back online.",
       "stillOffline": "Still offline. Please check your network connection."
+    }
+  },
+  "common": {
+    "dismiss": "Dismiss"
+  },
+  "subscription": {
+    "loadingFeature": "Loading {{feature}}",
+    "proFeatureTitle": "{{feature}} is a Pro feature",
+    "proFeatureDescription": "Upgrade to Pro to unlock this and all other Pro features.",
+    "upgradeToPro": "Upgrade to Pro"
+  },
+  "dispute": {
+    "errors": {
+      "nameRequired": "Name is required",
+      "nameTooLong": "Name is too long",
+      "emailRequired": "Email is required",
+      "emailInvalid": "Email is invalid",
+      "emailTooLong": "Email is too long",
+      "orderNumberRequired": "Order number is required",
+      "orderNumberTooLong": "Order number is too long",
+      "reasonRequired": "Reason is required",
+      "reasonTooLong": "Reason is too long",
+      "descriptionRequired": "Description is required",
+      "descriptionTooShort": "Description must be at least 20 characters",
+      "descriptionTooLong": "Description is too long",
+      "filesRequired": "Please upload at least one file as evidence",
+      "filesTooMany": "You can upload a maximum of {{maxFiles}} files",
+      "fileTooLarge": "Each file must be 10 MB or smaller.",
+      "fileType": "Please upload an image (JPG, PNG, WebP) or PDF.",
+      "agreeToTerms": "You must agree to the terms"
     }
   }
 }
