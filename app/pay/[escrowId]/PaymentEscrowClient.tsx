@@ -1,5 +1,6 @@
 "use client";
 
+import { Download, Loader2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +14,7 @@ import TrackingTimelineSkeleton from "@/components/tracking/TrackingTimelineSkel
 import useWallet from "@/hooks/useWallet";
 import { patchBuyerContact } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
+import { generateReceiptPDF } from "@/lib/pdf";
 import { isValidContractId } from "@/lib/stellar/contract";
 import { connectFreighter, isFreighterInstalled, signTransaction } from "@/lib/stellar/freighter";
 import { type ContactErrors, validateBuyerContact } from "@/lib/validations/payment";
@@ -52,6 +54,7 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
   const [emailReceipt, setEmailReceipt] = useState(true);
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
   const [hasExpired, setHasExpired] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [paymentStage, setPaymentStage] = useState<"idle" | "authenticating" | "submitting" | "settled">("idle");
 
   const amount = escrow.amount;
@@ -152,6 +155,30 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
       toast.error(message);
     } finally {
       setIsPaying(false);
+    }
+  };
+
+  const handleDownloadReceipt = async () => {
+    if (!txHash) return;
+    try {
+      setIsDownloading(true);
+      await generateReceiptPDF(
+        {
+          escrowId,
+          itemName: escrow.item,
+          amount,
+          protocolFee: fee,
+          total,
+          txHash,
+        },
+        `receipt-${escrowId}.pdf`
+      );
+      toast.success("Receipt downloaded");
+    } catch (caught) {
+      console.error("Receipt download failed:", caught);
+      toast.error("Failed to generate receipt");
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -375,6 +402,28 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
             <p className="mt-1 break-all font-mono text-xs">
               {txHash}
             </p>
+          ) : null}
+          {paymentStage === "settled" && txHash ? (
+            <button
+              type="button"
+              onClick={handleDownloadReceipt}
+              disabled={isDownloading}
+              aria-disabled={isDownloading}
+              data-testid="download-receipt-btn"
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-400 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
+            >
+              {isDownloading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span aria-live="polite">Preparing receipt...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download Receipt PDF
+                </>
+              )}
+            </button>
           ) : null}
         </div>
       ) : null}
