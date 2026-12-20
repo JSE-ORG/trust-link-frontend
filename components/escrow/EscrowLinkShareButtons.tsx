@@ -5,6 +5,7 @@ import {
   Download,
   Image as ImageIcon,
   MessageCircle,
+  Send,
   Share2,
   X,
 } from "lucide-react";
@@ -107,6 +108,22 @@ export default function EscrowLinkShareButtons({
     toast.success("Opening WhatsApp...");
   };
 
+  const shareTelegram = async () => {
+    await track("link_share_attempt", { platform: "telegram" });
+
+    const tgText = `Pay for your order securely using TrustLink: ${url}`;
+    const shareUrl = new URL(url);
+    shareUrl.searchParams.set("utm_source", "telegram");
+    shareUrl.searchParams.set("utm_medium", "share");
+    const tgUrl = new URL("https://t.me/share/url");
+    tgUrl.searchParams.set("url", shareUrl.toString());
+    tgUrl.searchParams.set("text", tgText);
+
+    window.open(tgUrl.toString(), "_blank");
+    await track("link_shared", { platform: "telegram", method: "telegram_web" });
+    toast.success("Opening Telegram...");
+  };
+
   const shareInstagram = async () => {
     const igText = `Secure payment link via TrustLink: ${url}\n\nCopy and paste in your bio or story!`;
     await track("link_share_attempt", { platform: "instagram" });
@@ -193,6 +210,16 @@ export default function EscrowLinkShareButtons({
           className="hover:bg-green-50 dark:hover:bg-green-950"
         >
           <MessageCircle className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={shareTelegram}
+          aria-label="Share on Telegram"
+          title="Share on Telegram"
+          className="hover:bg-sky-50 dark:hover:bg-sky-950"
+        >
+          <Send className="h-4 w-4" />
         </Button>
         <Button
           variant="outline"
