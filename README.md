@@ -124,7 +124,7 @@ stateDiagram-v2
 - Node.js `22` (see `.nvmrc` and CI workflows; run `nvm use` or `nvm install` to match)
 - npm (lockfile installation via `package-lock.json`; run `npm ci`)
 - [Freighter Wallet](https://freighter.app/) browser extension (only required for wallet/escrow contract flows)
-- A running instance of the [TrustLink Backend](https://github.com/your-org/trustlink-backend) (only required for live backend API flows)
+- A running instance of the [TrustLink Backend](https://github.com/your-org/trustlink-backend) (only required for live backend API flow)
 
 ### Clean-Clone Checklist
 
