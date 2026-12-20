@@ -41,7 +41,7 @@ VENDOR FLOW                          BUYER FLOW
 - **⚖️ Dispute Dashboard** — Buyers can flag issues, upload evidence, and track resolution status.
 - ** Real-time Notifications** — Email and SMS alerts via SendGrid/Twilio at every state change.
 - **📱 Mobile-first Design** — Built for the social commerce audience — primarily on mobile.
-- **🌍 No Crypto Knowledge Required** — Blockchain complexity is entirely abstracted from the buyer experience.
+- ** No Crypto Knowledge Required** — Blockchain complexity is entirely abstracted from the buyer experience.
 
 ---
 
