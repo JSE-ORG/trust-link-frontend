@@ -1,13 +1,15 @@
 "use client";
 
-import { AlertCircle, Calendar, CheckCircle, DollarSign, ExternalLink, Package, User,XCircle } from "lucide-react";
+import { AlertCircle, Calendar, CheckCircle, DollarSign, Download, ExternalLink, Package, User,XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import ConfirmationDialog from "@/components/ui/ConfirmationDialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import FetchErrorState from "@/components/ui/FetchErrorState";
+import OptimizedImage from "@/components/ui/OptimizedImage";
 import { Skeleton } from "@/components/ui/Skeleton";
 import useWallet from "@/hooks/useWallet";
 import { ApiError, getDispute, resolveDispute } from "@/lib/api";
@@ -34,6 +36,24 @@ const DISPUTE_STATUS_STYLES: Record<Dispute['status'], string> = {
   RESOLVED: 'bg-emerald-100 text-emerald-700',
 };
 
+const IMAGE_EVIDENCE_PATTERN = /\.(png|jpe?g|gif|webp|avif|svg)(?:[?#]|$)/i;
+
+/** Evidence URLs pointing at an image can open in the in-page lightbox. */
+function isImageEvidence(url: string): boolean {
+  return IMAGE_EVIDENCE_PATTERN.test(url);
+}
+
+/** Derives a readable filename from an evidence URL for the lightbox caption. */
+function evidenceFilename(url: string): string {
+  const segment = url.split(/[?#]/)[0].split("/").filter(Boolean).pop();
+  if (!segment) return "Evidence file";
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 export function DisputeDetailsClient({ disputeId }: DisputeDetailsClientProps) {
   const router = useRouter();
   const { i18n } = useTranslation();
@@ -44,6 +64,7 @@ export function DisputeDetailsClient({ disputeId }: DisputeDetailsClientProps) {
   const [loadError, setLoadError] = useState<DisputeLoadError | null>(null);
   const [isResolving, setIsResolving] = useState(false);
   const [showConfirm, setShowConfirm] = useState<Resolution | null>(null);
+  const [previewEvidence, setPreviewEvidence] = useState<string | null>(null);
   const loadRequestRef = useRef(0);
   // Locally tracked copies of the server state so the badges can be updated
   // optimistically and rolled back if the resolve request fails.
@@ -248,6 +269,14 @@ export function DisputeDetailsClient({ disputeId }: DisputeDetailsClientProps) {
                       href={link}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={(e) => {
+                        // Image evidence opens an in-page lightbox instead of
+                        // navigating away; other file types keep the old tab.
+                        if (isImageEvidence(link)) {
+                          e.preventDefault();
+                          setPreviewEvidence(link);
+                        }
+                      }}
                       className="group relative aspect-square bg-zinc-100 dark:bg-zinc-800 rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 hover:border-blue-500 transition-colors flex items-center justify-center"
                     >
                       <div className="text-center">
@@ -364,6 +393,41 @@ export function DisputeDetailsClient({ disputeId }: DisputeDetailsClientProps) {
           }
         }}
       />
+
+      {/* Evidence lightbox: Escape / backdrop / close button all dismiss it */}
+      {previewEvidence !== null && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPreviewEvidence(null);
+          }}
+        >
+          <DialogContent aria-label="Evidence preview" className="max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>{evidenceFilename(previewEvidence)}</DialogTitle>
+            </DialogHeader>
+            <OptimizedImage
+              src={previewEvidence}
+              alt={evidenceFilename(previewEvidence)}
+              width={1200}
+              height={800}
+              unoptimized
+              useBlur={false}
+              className="max-h-[70vh] w-auto self-center rounded-xl object-contain"
+            />
+            <a
+              href={previewEvidence}
+              download
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              Download
+            </a>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
