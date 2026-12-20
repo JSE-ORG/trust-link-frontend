@@ -67,6 +67,7 @@ export default function PricingClient() {
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
+  const isAnnual = billingCycle === "annual";
 
   async function handleUpgrade() {
     const token =
@@ -83,7 +84,7 @@ export default function PricingClient() {
     setError(null);
 
     try {
-      await upgradeSubscription(token);
+      await upgradeSubscription(token, billingCycle);
       clearSubscriptionCache();
       await refetch();
       router.push("/dashboard?upgraded=1");
@@ -111,6 +112,50 @@ export default function PricingClient() {
             Start free. Upgrade when you&apos;re ready to grow.
           </p>
         </div>
+
+        {/* Billing cycle toggle */}
+        <fieldset className="mb-10 flex justify-center">
+          <legend className="sr-only">Billing cycle</legend>
+          <div className="inline-flex rounded-full border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="relative">
+              <input
+                type="radio"
+                id="billing-monthly"
+                name="billing-cycle"
+                value="monthly"
+                checked={billingCycle === "monthly"}
+                onChange={() => setBillingCycle("monthly")}
+                className="peer sr-only"
+              />
+              <label
+                htmlFor="billing-monthly"
+                className="block cursor-pointer rounded-full px-5 py-2 text-sm font-medium text-zinc-500 transition peer-checked:bg-zinc-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-950 peer-focus-visible:ring-offset-2 dark:text-zinc-400 dark:peer-checked:bg-white dark:peer-checked:text-zinc-950"
+              >
+                Monthly
+              </label>
+            </div>
+            <div className="relative">
+              <input
+                type="radio"
+                id="billing-annual"
+                name="billing-cycle"
+                value="annual"
+                checked={billingCycle === "annual"}
+                onChange={() => setBillingCycle("annual")}
+                className="peer sr-only"
+              />
+              <label
+                htmlFor="billing-annual"
+                className="flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-medium text-zinc-500 transition peer-checked:bg-zinc-950 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-950 peer-focus-visible:ring-offset-2 dark:text-zinc-400 dark:peer-checked:bg-white dark:peer-checked:text-zinc-950"
+              >
+                Annual
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">
+                  Save 20%
+                </span>
+              </label>
+            </div>
+          </div>
+        </fieldset>
 
         {/* Plan cards */}
         <div className="grid gap-6 sm:grid-cols-2">
@@ -191,6 +236,17 @@ export default function PricingClient() {
               </div>
               <div className="mt-2 flex items-end gap-1 transition-all duration-200">
                 <span className="text-4xl font-bold text-zinc-950 dark:text-white">
+                  ${isAnnual ? "182.40" : "19"}
+                </span>
+                <span className="mb-1 text-sm text-zinc-400">
+                  /{isAnnual ? "year" : "month"}
+                </span>
+              </div>
+              {isAnnual && (
+                <p className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  20% off — that&apos;s $15.20/month
+                </p>
+              )}
                   ${billingCycle === "annual" ? "23" : "29"}
                 </span>
                 <span className="mb-1 text-sm text-zinc-400">{t("pricing.perMonth")}</span>
