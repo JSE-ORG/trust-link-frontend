@@ -2,21 +2,25 @@
 
 import { AlertCircle, Calendar, CheckCircle, DollarSign, ExternalLink, Package, User,XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import ConfirmationDialog from "@/components/ui/ConfirmationDialog";
+import FetchErrorState from "@/components/ui/FetchErrorState";
+import { Skeleton } from "@/components/ui/Skeleton";
 import useWallet from "@/hooks/useWallet";
-import { resolveDispute } from "@/lib/api";
+import { ApiError, getDispute, resolveDispute } from "@/lib/api";
 import { formatTimeAgo } from "@/lib/utils";
 import { Dispute, EscrowStatus } from "@/types";
 import { formatUSDC } from "@/utils/currency";
 
 interface DisputeDetailsClientProps {
-  dispute: Dispute;
+  disputeId: string;
 }
 
 type Resolution = 'RELEASE_TO_VENDOR' | 'REFUND_BUYER';
+type DisputeLoadError = "unauthenticated" | "forbidden" | "not-found" | "service";
 
 /** Escrow state each resolution settles the funds into, used for the optimistic badge. */
 const RESOLVED_ESCROW_STATUS: Record<Resolution, EscrowStatus> = {
@@ -30,18 +34,116 @@ const DISPUTE_STATUS_STYLES: Record<Dispute['status'], string> = {
   RESOLVED: 'bg-emerald-100 text-emerald-700',
 };
 
-export function DisputeDetailsClient({ dispute }: DisputeDetailsClientProps) {
+export function DisputeDetailsClient({ disputeId }: DisputeDetailsClientProps) {
   const router = useRouter();
   const { i18n } = useTranslation();
-  const { token } = useWallet();
+  const { token, connect } = useWallet();
+  const [dispute, setDispute] = useState<Dispute | null>(null);
+  const [loadedToken, setLoadedToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<DisputeLoadError | null>(null);
   const [isResolving, setIsResolving] = useState(false);
   const [showConfirm, setShowConfirm] = useState<Resolution | null>(null);
+  const loadRequestRef = useRef(0);
   // Locally tracked copies of the server state so the badges can be updated
   // optimistically and rolled back if the resolve request fails.
-  const [disputeStatus, setDisputeStatus] = useState<Dispute['status']>(dispute.status);
-  const [escrowStatus, setEscrowStatus] = useState<EscrowStatus>(dispute.escrow.status);
+  const [disputeStatus, setDisputeStatus] = useState<Dispute['status']>("OPEN");
+  const [escrowStatus, setEscrowStatus] = useState<EscrowStatus>("DISPUTED");
+
+  const loadDispute = useCallback(async (authToken: string) => {
+    const requestId = ++loadRequestRef.current;
+    setIsLoading(true);
+    setLoadError(null);
+    setDispute(null);
+    setLoadedToken(null);
+
+    try {
+      const result = await getDispute(disputeId, authToken);
+      if (requestId === loadRequestRef.current) {
+        setDispute(result);
+        setLoadedToken(authToken);
+        setDisputeStatus(result.status);
+        setEscrowStatus(result.escrow.status);
+      }
+    } catch (error) {
+      if (requestId === loadRequestRef.current) {
+        const status = error instanceof ApiError ? error.status : 0;
+        setLoadError(
+          status === 401
+            ? "unauthenticated"
+            : status === 403
+              ? "forbidden"
+              : status === 404
+                ? "not-found"
+                : "service"
+        );
+      }
+    } finally {
+      if (requestId === loadRequestRef.current) setIsLoading(false);
+    }
+  }, [disputeId]);
+
+  useEffect(() => {
+    if (!token) {
+      loadRequestRef.current += 1;
+      return;
+    }
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadDispute(token);
+    return () => {
+      loadRequestRef.current += 1;
+    };
+  }, [token, loadDispute]);
+
+  if (!token) {
+    return (
+      <div className="rounded-xl border border-zinc-200 bg-white p-6 text-center dark:border-zinc-800 dark:bg-zinc-900" role="status">
+        <p className="mb-4 text-zinc-700 dark:text-zinc-300">Connect your wallet to view this dispute.</p>
+        <button type="button" onClick={() => void connect()} className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-zinc-900">
+          Connect wallet
+        </button>
+      </div>
+    );
+  }
+
+  if (isLoading || (!loadError && loadedToken !== token)) {
+    return <Skeleton className="h-64 w-full rounded-xl" role="status" aria-label="Loading dispute details" />;
+  }
+
+  if (loadError === "unauthenticated") {
+    return (
+      <FetchErrorState
+        title="Session expired"
+        message="Reconnect your wallet to access this dispute."
+        onRetry={() => void connect()}
+      />
+    );
+  }
+
+  if (loadError === "forbidden") {
+    return <FetchErrorState title="Access denied" message="Your account is not authorized to view this dispute." />;
+  }
+
+  if (loadError === "not-found") {
+    return <FetchErrorState title="Dispute not found" message="This dispute may have been removed or the link may be incorrect." />;
+  }
+
+  if (loadError === "service") {
+    return (
+      <FetchErrorState
+        title="We couldn't load dispute details"
+        message="The dispute service is unavailable. Please try again."
+        onRetry={() => void loadDispute(token)}
+      />
+    );
+  }
+
+  if (!dispute || loadedToken !== token) return null;
 
   const handleResolve = async (resolution: Resolution) => {
+    if (isResolving) return;
+
     const previousDisputeStatus = disputeStatus;
     const previousEscrowStatus = escrowStatus;
 
@@ -238,37 +340,30 @@ export function DisputeDetailsClient({ dispute }: DisputeDetailsClientProps) {
       </div>
 
       {/* Confirmation Dialog */}
-      {showConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-8 max-w-md w-full shadow-2xl">
-            <h4 className="text-xl font-bold mb-4">
-              {showConfirm === 'RELEASE_TO_VENDOR' ? 'Confirm Release' : 'Confirm Refund'}
-            </h4>
-            <p className="text-zinc-600 dark:text-zinc-400 mb-8">
-              {showConfirm === 'RELEASE_TO_VENDOR' 
-                ? 'Are you sure you want to release the funds to the vendor? This will close the dispute and complete the escrow.'
-                : 'Are you sure you want to refund the buyer? This will return the funds to the buyer and cancel the escrow.'}
-            </p>
-            <div className="flex gap-4">
-              <button
-                onClick={() => setShowConfirm(null)}
-                className="flex-1 py-3 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 rounded-xl font-medium transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleResolve(showConfirm)}
-                disabled={isResolving}
-                className={`flex-1 py-3 px-4 text-white rounded-xl font-medium transition-colors ${
-                  showConfirm === 'RELEASE_TO_VENDOR' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-destructive hover:bg-destructive/90'
-                }`}
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmationDialog
+        open={showConfirm !== null}
+        title={showConfirm === 'RELEASE_TO_VENDOR' ? 'Confirm Release' : 'Confirm Refund'}
+        description={
+          showConfirm === 'RELEASE_TO_VENDOR'
+            ? 'Are you sure you want to release the funds to the vendor? This will close the dispute and complete the escrow.'
+            : 'Are you sure you want to refund the buyer? This will return the funds to the buyer and cancel the escrow.'
+        }
+        confirmLabel="Confirm"
+        cancelLabel="Cancel"
+        variant={showConfirm === 'RELEASE_TO_VENDOR' ? 'default' : 'danger'}
+        loading={isResolving}
+        initialFocus="cancel"
+        onConfirm={() => {
+          if (showConfirm && !isResolving) {
+            void handleResolve(showConfirm);
+          }
+        }}
+        onCancel={() => {
+          if (!isResolving) {
+            setShowConfirm(null);
+          }
+        }}
+      />
     </div>
   );
 }

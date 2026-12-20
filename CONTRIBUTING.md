@@ -20,6 +20,7 @@ Whether you're fixing a broken button on mobile, building a new dashboard page, 
 - [Pull Request Process](#pull-request-process)
 - [Testing](#testing)
 - [Accessibility Standards](#accessibility-standards)
+- [Localization (i18n) Guidelines](#localization-i18n-guidelines)
 - [Getting Help](#getting-help)
 
 ---
@@ -75,14 +76,36 @@ This repository is part of the **[Stellar Wave Program](https://www.drips.networ
 
 ## Development Setup
 
+> **Working without a wallet or backend?** Read the [Local Development & Mock Mode Guide](docs/LOCAL_DEVELOPMENT_MOCK_MODE.md). It explains what the two mock flags do (and do not do), how to work with Storybook, Vitest and Playwright without a wallet, and how to set up Freighter and Friendbot for real Testnet testing, with troubleshooting for common Freighter errors.
+
 ### Prerequisites
 
 | Tool | Version | Notes |
 |---|---|---|
-| Node.js | `18.17+` | Use [nvm](https://github.com/nvm-sh/nvm) to manage versions |
-| npm / pnpm | latest | pnpm preferred for speed |
-| Freighter Wallet | latest | [freighter.app](https://freighter.app) — install the browser extension |
+| Node.js | `22` | Matches `.nvmrc` and CI. Use [nvm](https://github.com/nvm-sh/nvm) (`nvm use` / `nvm install`) |
+| npm | `10+` | Uses checked-in `package-lock.json`. Prefer `npm ci` for clean installs |
+| Freighter Wallet | latest | [freighter.app](https://freighter.app) — only required for wallet and contract flows |
 | Git | latest | |
+
+### Clean-Clone Checklist
+
+Follow this checklist when verifying a fresh repository checkout:
+
+#### 1. Frontend-Only Verification (No Wallet or Backend Required)
+- [ ] Run `nvm use` to activate Node.js 22 as specified in `.nvmrc`.
+- [ ] Run `npm ci` for an exact, clean installation from `package-lock.json`.
+- [ ] Run `npm run type-check` to verify TypeScript types across the codebase.
+- [ ] Run `npm run lint` to execute ESLint rules.
+- [ ] Run `npm run test` to execute Vitest unit tests.
+- [ ] Run `npm run dev` and navigate to [http://localhost:3000](http://localhost:3000) to test UI components, responsive layouts, and static pages with fallback data.
+
+#### 2. Wallet & Backend Integration (Testnet & Full Flows)
+- [ ] Copy `.env.example` to `.env.local`: `cp .env.example .env.local`.
+- [ ] Populate required contract and network settings in `.env.local`:
+  - `NEXT_PUBLIC_CONTRACT_ID`: Soroban contract ID deployed to Testnet (left blank in `.env.example`).
+  - `NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE`: `"Test SDF Network ; September 2015"` for Testnet (left blank in `.env.example`).
+- [ ] Have the TrustLink backend running or point `NEXT_PUBLIC_API_URL` to an accessible dev instance.
+- [ ] Install the Freighter browser extension, switch network to **Testnet**, and fund your address with [Friendbot](https://friendbot.stellar.org/).
 
 ### First-Time Setup
 
@@ -94,16 +117,18 @@ cd trustlink-frontend
 # 2. Add upstream remote
 git remote add upstream https://github.com/your-org/trustlink-frontend
 
-# 3. Install dependencies
-npm install
-# or
-pnpm install
+# 3. Use the checked-in Node runtime
+nvm use
 
-# 4. Set up environment variables
+# 4. Install dependencies using lockfile
+npm ci
+
+# 5. Set up environment variables
 cp .env.example .env.local
-# Edit .env.local — the testnet values are pre-filled for local dev
+# Note: NEXT_PUBLIC_CONTRACT_ID and NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE are blank in .env.example.
+# Fill them in if testing live smart contract or testnet escrow flows.
 
-# 5. Start the dev server
+# 6. Start the dev server
 npm run dev
 ```
 
@@ -375,18 +400,32 @@ Closes #
 
 ## Testing
 
+TrustLink uses **Vitest** for unit/component tests and **Playwright** for end-to-end testing. See the [Test Selection & Fixture Architecture Guide](docs/TEST_SELECTION_AND_FIXTURES.md) for full details on module shims, SSR vs CSR fixtures, and CI job states, and the [Playwright E2E Testing Guide](tests/e2e/README.md) for running and debugging E2E specs.
+
 ```bash
-# Unit + component tests (Jest + React Testing Library)
+# Unit + component tests (Vitest + React Testing Library)
 npm run test
 
-# Watch mode
+# Run a specific unit test file
+npx vitest run components/providers/SubscriptionProvider.test.tsx
+
+# Watch mode (interactive)
 npm run test:watch
 
 # Coverage report
 npm run test:coverage
 
-# End-to-end tests (Playwright)
+# Type checking
+npm run type-check
+
+# Linting
+npm run lint
+
+# End-to-end tests (Playwright — requires `npm run build` first)
 npm run test:e2e
+
+# Interactive Playwright debugger
+npm run test:e2e:ui
 ```
 
 ### What to Test
@@ -437,6 +476,56 @@ npm install -g @axe-core/cli
 # Scan a local page
 axe http://localhost:3000/pay/test-escrow-id
 ```
+
+---
+
+## Localization (i18n) Guidelines
+
+TrustLink is designed for cross-border and emerging-market trade. We support English (`en`), French (`fr`), and Nigerian Pidgin (`pcm`) using `i18next` and `react-i18next`. Full reference documentation is available in [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
+
+### 1. Key Nesting & Namespaces
+Translations live in `locales/{en,fr,pcm}/translation.json`. Always nest new keys within the appropriate feature domain object (e.g. `dashboard`, `payment`, `tracking`, `dispute`, `common`):
+
+```json
+{
+  "dashboard": {
+    "title": "Dashboard",
+    "selectedCount": "{{count}} selected",
+    "buyer": "Buyer: {{buyer}}"
+  }
+}
+```
+
+In components:
+```tsx
+import { useTranslation } from "react-i18next";
+
+const { t } = useTranslation();
+t("dashboard.selectedCount", { count: 3 });
+```
+
+### 2. Token Parity Rules
+Interpolation tokens use double curly braces (`{{token}}`). **Tokens must never be translated or renamed across locale files.**
+- ✅ English: `"Buyer: {{buyer}}"` → French: `"Acheteur : {{buyer}}"`
+- ❌ French: `"Acheteur : {{acheteur}}"` *(broken interpolation)*
+
+### 3. Beware the "Silent Fallback Trap"
+`lib/i18n.ts` configures `fallbackLng: "en"`. If a key is missing from `fr` or `pcm`, `react-i18next` automatically resolves the English string.
+> ⚠️ **Visual testing in a non-English locale alone is not sufficient** to verify translation completeness, because missing strings silently render in English without error. Always audit that every key added to `locales/en/translation.json` is mirrored in `locales/fr/translation.json` and `locales/pcm/translation.json`.
+
+### 4. Testing Language Switching
+Test local language switching in your browser console:
+```javascript
+// Switch to French and reload
+localStorage.setItem("trustlink.language", "fr");
+location.reload();
+
+// Switch to Nigerian Pidgin
+localStorage.setItem("trustlink.language", "pcm");
+location.reload();
+```
+
+See [docs/LOCALIZATION.md](docs/LOCALIZATION.md) for automated key-parity auditing scripts and diagnostic instructions.
 
 ---
 

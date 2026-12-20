@@ -3,55 +3,61 @@
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { EscrowCreateFormFields } from "@/components/escrow/EscrowCreateFormFields";
+import { EscrowCreateFormResult } from "@/components/escrow/EscrowCreateFormResult";
 import ShareModal from "@/components/escrow/ShareModal";
-import { FormField } from "@/components/ui/FormField";
-import { QrCode } from "@/components/ui/QrCode";
-import { track } from "@/lib/analytics";
 import { createEscrow, type EscrowInput } from "@/lib/api";
-import { renderMarkdown } from "@/lib/markdown";
-import {
-  EscrowCreateSchema,
-  EscrowCreateValues,
-  shippingOptions,
-  type ShippingWindow,
-} from "@/lib/validations";
+import { downloadQrCode } from "@/lib/utils/downloadQrCode";
+import { EscrowCreateSchema, type EscrowCreateValues, shippingOptions } from "@/lib/validations";
 
-export default function EscrowCreateForm() {
+export interface EscrowCreateFormProps {
+  onSuccess?: (url: string) => void;
+  className?: string;
+  initialValues?: Partial<EscrowCreateValues>;
+}
+
+export default function EscrowCreateForm({ onSuccess, className = "", initialValues }: EscrowCreateFormProps = {}) {
   const [values, setValues] = useState<EscrowCreateValues>({
-    itemName: "",
-    priceUSDC: "",
-    description: "",
-    shippingWindow: shippingOptions[0],
+    itemName: initialValues?.itemName ?? "",
+    priceUSDC: initialValues?.priceUSDC ?? "",
+    description: initialValues?.description ?? "",
+    shippingWindow: initialValues?.shippingWindow ?? shippingOptions[0],
   });
-  const [errors, setErrors] = useState<
-    Partial<Record<keyof EscrowCreateValues, string>>
-  >({});
+  const [errors, setErrors] = useState<Partial<Record<keyof EscrowCreateValues, string>>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitLocked, setSubmitLocked] = useState(false);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const submittingRef = useRef(false);
+  const qrRef = useRef<HTMLDivElement>(null);
 
-  const updateField = <K extends keyof EscrowCreateValues>(
-    field: K,
-    value: EscrowCreateValues[K]
-  ) => {
+  const updateField = <K extends keyof EscrowCreateValues>(field: K, value: EscrowCreateValues[K]): void => {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
-  const copyResultUrl = async () => {
-    if (!resultUrl) {
-      return;
-    }
-
+  const copyResultUrl = async (): Promise<void> => {
+    if (!resultUrl) return;
     await navigator.clipboard.writeText(resultUrl);
     setCopyStatus("Link copied to clipboard.");
   };
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const downloadQR = async (): Promise<void> => {
+    try {
+      await downloadQrCode(qrRef.current?.querySelector("svg"), "escrow-qr.png");
+      toast.success("QR code downloaded");
+    } catch {
+      toast.error("Could not download QR code. Please try again.");
+    }
+  };
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitLocked(true);
     setCopyStatus(null);
     setSubmitError(null);
 
@@ -60,235 +66,47 @@ export default function EscrowCreateForm() {
       const fieldErrors: Partial<Record<keyof EscrowCreateValues, string>> = {};
       for (const issue of result.error.issues) {
         const key = issue.path[0] as keyof EscrowCreateValues;
-        if (!fieldErrors[key]) {
-          fieldErrors[key] = issue.message;
-        }
+        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
       }
       setErrors(fieldErrors);
+      submittingRef.current = false;
+      setSubmitLocked(false);
       return;
     }
 
     setIsSubmitting(true);
-
     try {
       const payload: EscrowInput = {
-        itemName: values.itemName.trim(),
-        priceUSDC: values.priceUSDC.trim(),
-        description: values.description.trim(),
-        shippingWindow: values.shippingWindow,
+        itemName: result.data.itemName,
+        priceUSDC: result.data.priceUSDC,
+        description: result.data.description,
+        shippingWindow: result.data.shippingWindow,
       };
-
       const response = await createEscrow(payload);
-      if (!response.url || !/^https?:\/\//i.test(response.url)) {
-        throw new Error("The escrow service returned an invalid URL.");
-      }
-
+      if (!response.url || !/^https?:\/\//i.test(response.url)) throw new Error("The escrow service returned an invalid URL.");
       setResultUrl(response.url);
       setIsModalOpen(true);
-      track("link_created");
+      onSuccess?.(response.url);
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Unexpected error creating the link.";
-      setSubmitError(message);
-      toast.error(message);
+      setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
     } finally {
+      submittingRef.current = false;
+      setSubmitLocked(false);
       setIsSubmitting(false);
     }
   };
 
-  const downloadQR = () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !resultUrl) return;
-    const svgEl = document.querySelector<SVGSVGElement>(
-      '[data-testid="qr-code"]'
-    );
-    if (!svgEl) return;
-    const svgData = new XMLSerializer().serializeToString(svgEl);
-    const svgBlob = new Blob([svgData], {
-      type: "image/svg+xml;charset=utf-8",
-    });
-    const url = URL.createObjectURL(svgBlob);
-    const img = new Image();
-    img.onload = () => {
-      canvas.width = 192;
-      canvas.height = 192;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, 192, 192);
-      URL.revokeObjectURL(url);
-      const escrowId = resultUrl.split("/").pop() || "escrow";
-      const pngUrl = canvas.toDataURL("image/png");
-      const a = document.createElement("a");
-      a.href = pngUrl;
-      a.download = `escrow_${escrowId}.png`;
-      a.click();
-      toast.success("QR code downloaded");
-    };
-    img.src = url;
-  };
-
   return (
-    <div className="mx-auto w-full max-w-2xl rounded-[32px] border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-8">
+    <div className={`mx-auto w-full max-w-2xl rounded-[32px] border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-8 ${className}`}>
       <form onSubmit={onSubmit} className="space-y-5">
-        <FormField label="Item name" id="itemName" error={errors.itemName}>
-          <input
-            id="itemName"
-            name="itemName"
-            type="text"
-            value={values.itemName}
-            onChange={(event) => updateField("itemName", event.target.value)}
-            disabled={isSubmitting}
-            placeholder="Awesome Widget"
-            className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-zinc-950 outline-none ring-0 transition focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:focus-visible:ring-zinc-300"
-          />
-        </FormField>
-
-        <FormField label="Price (USDC)" id="priceUSDC" error={errors.priceUSDC}>
-          <input
-            id="priceUSDC"
-            name="priceUSDC"
-            type="number"
-            step="0.01"
-            value={values.priceUSDC}
-            onChange={(event) => updateField("priceUSDC", event.target.value)}
-            disabled={isSubmitting}
-            placeholder="123.45"
-            className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-zinc-950 outline-none ring-0 transition focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:focus-visible:ring-zinc-300"
-          />
-        </FormField>
-
-        <FormField
-          label="Description"
-          id="description"
-          error={errors.description}
-        >
-          <textarea
-            id="description"
-            name="description"
-            value={values.description}
-            onChange={(event) => updateField("description", event.target.value)}
-            disabled={isSubmitting}
-            placeholder="Brief description (markdown supported: **bold**, *italic*, [link](url))"
-            rows={3}
-            className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-zinc-950 outline-none ring-0 transition focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:focus-visible:ring-zinc-300"
-          />
-          {values.description && (
-            <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900">
-              <p className="mb-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">Preview:</p>
-              <div 
-                className="text-sm text-zinc-700 dark:text-zinc-300"
-                dangerouslySetInnerHTML={renderMarkdown(values.description)}
-              />
-            </div>
-          )}
-        </FormField>
-
-        <FormField label="Shipping window" id="shippingWindow">
-          <select
-            id="shippingWindow"
-            name="shippingWindow"
-            value={values.shippingWindow}
-            onChange={(event) =>
-              updateField(
-                "shippingWindow",
-                event.target.value as ShippingWindow
-              )
-            }
-            disabled={isSubmitting}
-            className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-zinc-950 outline-none ring-0 transition focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:focus-visible:ring-zinc-300"
-          >
-            {shippingOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </FormField>
-
-        {submitError ? (
-          <p
-            role="alert"
-            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-          >
-            {submitError}
-          </p>
-        ) : null}
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="inline-flex w-full items-center justify-center rounded-full bg-zinc-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-        >
+        <EscrowCreateFormFields values={values} errors={errors} disabled={isSubmitting || submitLocked} onChange={updateField} />
+        {submitError ? <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{submitError}</p> : null}
+        <button type="submit" disabled={isSubmitting || submitLocked} className="inline-flex w-full items-center justify-center rounded-full bg-zinc-950 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
           {isSubmitting ? "Creating link..." : "Create escrow link"}
         </button>
       </form>
-
-      {resultUrl ? (
-        <section
-          data-testid="link-card"
-          className="mt-8 rounded-[28px] border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-800 dark:bg-zinc-900/60 sm:p-6"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-                Shareable link ready
-              </h2>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                Copy this URL or scan the QR code to share it with a buyer.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={copyResultUrl}
-              className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-white dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-950"
-            >
-              Copy link
-            </button>
-          </div>
-
-          <div className="mt-5">
-            <label
-              htmlFor="shareable-url"
-              className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-            >
-              Shareable URL
-            </label>
-            <input
-              id="shareable-url"
-              data-testid="shareable-url"
-              readOnly
-              value={resultUrl}
-              className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 font-mono text-sm text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50"
-            />
-            {copyStatus ? (
-              <p className="mt-2 text-sm text-emerald-600">{copyStatus}</p>
-            ) : null}
-          </div>
-
-          <div className="mt-6 flex flex-col items-center gap-3">
-            <QrCode value={resultUrl} />
-            <canvas ref={canvasRef} className="sr-only" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={downloadQR}
-              className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-white dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-950"
-            >
-              Download QR
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      {resultUrl && (
-        <ShareModal
-          isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
-          url={resultUrl}
-          escrowId={resultUrl.split("/").pop() || "escrow"}
-        />
-      )}
+      {resultUrl ? <EscrowCreateFormResult resultUrl={resultUrl} copyStatus={copyStatus} onCopy={copyResultUrl} onDownloadQR={downloadQR} qrRef={qrRef} /> : null}
+      {resultUrl ? <ShareModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} url={resultUrl} /> : null}
     </div>
   );
 }

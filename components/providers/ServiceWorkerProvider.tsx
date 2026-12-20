@@ -1,54 +1,85 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 
-export function ServiceWorkerProvider() {
-  const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+import { captureError } from "@/lib/logger";
 
+export function ServiceWorkerProvider() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
 
+    const serviceWorker = navigator.serviceWorker;
+    const workerStateListeners = new Map<ServiceWorker, EventListener>();
+    let registration: ServiceWorkerRegistration | null = null;
+    let isMounted = true;
+    let reloadAfterControllerChange = false;
+    let hasReloaded = false;
+
+    const handleControllerChange = () => {
+      if (!reloadAfterControllerChange || hasReloaded) return;
+      reloadAfterControllerChange = false;
+      hasReloaded = true;
+      serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      window.location.reload();
+    };
+
+    const handleUpdateFound = () => {
+      const newWorker = registration?.installing;
+      if (!newWorker) return;
+
+      let prompted = false;
+      const handleStateChange: EventListener = () => {
+        if (newWorker.state === "installed" && serviceWorker.controller && !prompted) {
+          prompted = true;
+          newWorker.removeEventListener("statechange", handleStateChange);
+          workerStateListeners.delete(newWorker);
+          toast("Update available", {
+            description: "A new version of TrustLink is ready.",
+            action: {
+              label: "Refresh",
+              onClick: () => {
+                const waitingWorker = registration?.waiting;
+                if (!isMounted || !waitingWorker) return;
+                reloadAfterControllerChange = true;
+                waitingWorker.postMessage({ action: "SKIP_WAITING" });
+              },
+            },
+            duration: Infinity,
+          });
+        } else if (newWorker.state === "activated" || newWorker.state === "redundant") {
+          newWorker.removeEventListener("statechange", handleStateChange);
+          workerStateListeners.delete(newWorker);
+        }
+      };
+
+      workerStateListeners.set(newWorker, handleStateChange);
+      newWorker.addEventListener("statechange", handleStateChange);
+    };
+
     async function register() {
       try {
-        const registration = await navigator.serviceWorker.register("/sw.js");
-        registrationRef.current = registration;
-
-        registration.addEventListener("updatefound", () => {
-          const newWorker = registration.installing;
-          if (!newWorker) return;
-
-          let prompted = false;
-
-          newWorker.addEventListener("statechange", () => {
-            if (newWorker.state === "installed" && navigator.serviceWorker.controller && !prompted) {
-              prompted = true;
-              toast("Update available", {
-                description: "A new version of TrustLink is ready.",
-                action: {
-                  label: "Refresh",
-                  onClick: () => {
-                    if (registration.waiting) {
-                      registration.waiting.postMessage({ action: "SKIP_WAITING" });
-                    }
-                    window.location.reload();
-                  },
-                },
-                duration: Infinity,
-              });
-            }
-          });
-        });
+        const currentRegistration = await serviceWorker.register("/sw.js");
+        if (!isMounted) return;
+        registration = currentRegistration;
+        registration.addEventListener("updatefound", handleUpdateFound);
       } catch (err) {
-        console.error("Service Worker registration failed:", err);
+        captureError(err, { scope: "ui", action: "registerServiceWorker" });
       }
     }
 
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      window.location.reload();
-    });
+    serviceWorker.addEventListener("controllerchange", handleControllerChange);
+    void register();
 
-    register();
+    return () => {
+      isMounted = false;
+      serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      registration?.removeEventListener("updatefound", handleUpdateFound);
+      for (const [worker, listener] of workerStateListeners) {
+        worker.removeEventListener("statechange", listener);
+      }
+      workerStateListeners.clear();
+    };
   }, []);
 
   return null;

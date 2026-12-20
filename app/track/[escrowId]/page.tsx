@@ -4,8 +4,9 @@ import { Suspense } from "react";
 import ErrorBoundary from "@/components/layout/ErrorBoundary";
 import TrackingTimeline from "@/components/tracking/TrackingTimeline";
 import TrackingTimelineSkeleton from "@/components/tracking/TrackingTimelineSkeleton";
+import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { getEscrow } from "@/lib/api";
+import { ApiError, getEscrow } from "@/lib/api";
 import { setEscrowContext } from "@/lib/logger";
 import type { GetEscrowResponse } from "@/types/api";
 import { formatUSDC } from "@/utils/currency";
@@ -39,9 +40,13 @@ export default async function TrackPage({ params }: TrackPageProps) {
   let initialEscrow: GetEscrowResponse;
   try {
     initialEscrow = await getEscrow(escrowId);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) {
+      throw error;
+    }
+
     return (
-      <main className="min-h-screen bg-zinc-50 p-6 dark:bg-black">
+      <div className="min-h-screen bg-zinc-50 p-6 dark:bg-black">
         <div className="mx-auto max-w-4xl">
           <div className="rounded-3xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900 dark:bg-red-950">
             <h1 className="mb-2 text-2xl font-semibold text-red-900 dark:text-red-100">
@@ -52,13 +57,23 @@ export default async function TrackPage({ params }: TrackPageProps) {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 p-6 dark:bg-black">
+    <div className="min-h-screen bg-zinc-50 p-6 dark:bg-black">
       <div className="mx-auto max-w-4xl">
+        <Breadcrumb
+          className="mb-6"
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Track Order", href: "/tracking" },
+            {
+              label: `Order ${escrowId.length > 16 ? `${escrowId.slice(0, 16)}…` : escrowId}`,
+            },
+          ]}
+        />
         <div className="mb-6">
           <h1 className="text-3xl font-semibold text-zinc-950 dark:text-white">
             Track Your Order
@@ -111,6 +126,6 @@ export default async function TrackPage({ params }: TrackPageProps) {
           </Suspense>
         </ErrorBoundary>
       </div>
-    </main>
+    </div>
   );
 }

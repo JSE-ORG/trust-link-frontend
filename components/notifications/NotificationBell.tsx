@@ -1,91 +1,75 @@
 "use client";
 
-import { AlertCircle,Banknote, Bell, CheckCheck, CircleCheck, Clock, Package, RotateCcw, ShieldAlert, Truck } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import Link from "next/link";
-import type { JSX } from "react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
+import { getEscrowStatusPresentation, STATUS_COLORS } from "@/components/escrow/escrow-status";
 import { useNotifications } from "@/components/providers/NotificationProvider";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { relativeTime, statusLabel } from "@/lib/notifications";
 import type { AppNotification, EscrowStatus } from "@/types";
 
+import { NotificationFetchFeedback } from "./NotificationFetchFeedback";
+
+/** Renders an icon that visually represents the given escrow status. */
 function StatusIcon({ type }: { type: EscrowStatus }) {
   const cls = "h-4 w-4 shrink-0";
-  const icons: Record<EscrowStatus, JSX.Element> = {
-    PENDING:   <Clock className={cls} />,
-    FUNDED:    <Banknote className={cls} />,
-    SHIPPED:   <Truck className={cls} />,
-    COMPLETED: <CircleCheck className={cls} />,
-    DISPUTED:  <ShieldAlert className={cls} />,
-    RELEASED:  <CheckCheck className={cls} />,
-    REFUNDED:  <RotateCcw className={cls} />,
-    EXPIRED:   <AlertCircle className={cls} />,
-  };
-  return <>{icons[type] ?? <Package className={cls} />}</>;
+  const { icon: Icon } = getEscrowStatusPresentation(type);
+  return <Icon className={cls} />;
 }
 
-const STATUS_COLORS: Record<EscrowStatus, string> = {
-  PENDING:   "text-zinc-500",
-  FUNDED:    "text-blue-500",
-  SHIPPED:   "text-indigo-500",
-  COMPLETED: "text-green-500",
-  DISPUTED:  "text-red-500",
-  RELEASED:  "text-emerald-500",
-  REFUNDED:  "text-orange-500",
-  EXPIRED:   "text-zinc-400",
-};
-
+/**
+ * Floating bell icon that toggles a notification dropdown.
+ *
+ * Shows unread count, latest five notifications, and quick actions
+ * (mark-as-read, mark-all-read, view all).
+ */
 export default function NotificationBell() {
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+  const { notifications, unreadCount, markAsRead, markAllAsRead, isLoading, error, hasLoaded, refetch } = useNotifications();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const preview = notifications.slice(0, 5);
 
-  // Close on outside click
+  const closeNotifications = useCallback(() => {
+    setOpen(false);
+    toggleRef.current?.focus();
+  }, []);
+
+  // Close on outside click and restore focus if trapped inside removed dropdown
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) {
+        const wasInside = ref.current.contains(document.activeElement);
         setOpen(false);
+        if (wasInside) {
+          toggleRef.current?.focus();
+        }
       }
     }
     if (open) document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, [open]);
 
-  // Close on Escape & Trap Focus
+  useFocusTrap(dialogRef, open, { onEscape: closeNotifications, autoFocus: true });
+
+  // Move focus into a meaningful control on open
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setOpen(false);
-        return;
-      }
-
-      if (e.key === "Tab" && open && ref.current) {
-        const focusable = ref.current.querySelectorAll(
-          'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        const first = focusable[0] as HTMLElement;
-        const last = focusable[focusable.length - 1] as HTMLElement;
-
-        if (e.shiftKey) {
-          if (document.activeElement === first) {
-            last.focus();
-            e.preventDefault();
-          }
-        } else {
-          if (document.activeElement === last) {
-            first.focus();
-            e.preventDefault();
-          }
-        }
+    if (open) {
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable && focusable.length > 0) {
+        focusable[0].focus();
+      } else {
+        dialogRef.current?.focus();
       }
     }
-    if (open) document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   // Restore focus to toggle button when closing
-  const toggleRef = useRef<HTMLButtonElement>(null);
   const prevOpen = useRef(open);
   useEffect(() => {
     if (prevOpen.current && !open) {
@@ -97,12 +81,13 @@ export default function NotificationBell() {
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={toggleRef}
         type="button"
         aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((v: boolean) => !v)}
-        className="relative flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        className="relative flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 transition hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:text-zinc-400 dark:hover:bg-zinc-800"
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
@@ -114,9 +99,11 @@ export default function NotificationBell() {
 
       {open && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-12 z-50 w-80 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-950"
+          tabIndex={-1}
+          className="absolute right-0 top-12 z-50 w-80 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-950 focus:outline-none"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
@@ -127,7 +114,7 @@ export default function NotificationBell() {
               <button
                 type="button"
                 onClick={markAllAsRead}
-                className="flex items-center gap-1 text-xs text-blue-600 hover:underline dark:text-blue-400"
+                className="flex items-center gap-1 text-xs text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 rounded dark:text-blue-400"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 Mark all read
@@ -135,17 +122,24 @@ export default function NotificationBell() {
             )}
           </div>
 
+          <NotificationFetchFeedback error={error} isLoading={isLoading} hasLoaded={hasLoaded} refetch={refetch} />
+
           {/* List */}
           <ul className="max-h-72 overflow-y-auto">
             {preview.length === 0 ? (
-              <li className="px-4 py-8 text-center text-sm text-zinc-400 dark:text-zinc-500">
-                No notifications yet
-              </li>
+              !error && !isLoading && (
+                <li className="px-4 py-8 text-center text-sm text-zinc-400 dark:text-zinc-500">
+                  No notifications yet
+                </li>
+              )
             ) : (
-              preview.map((n: AppNotification) => (
-                <li key={n.id}>
+              preview.map((n: AppNotification, index: number) => (
+                // `n.id` (the escrow history event id) is expected to be unique,
+                // but append the index as a defensive fallback so duplicate ids
+                // can never produce duplicate React keys or console warnings.
+                <li key={`${n.id}-${index}`}>
                   <Link
-                    href={`/escrow/${n.escrowId}`}
+                    href={`/track/${n.escrowId}`}
                     onClick={() => {
                       markAsRead(n.id);
                       setOpen(false);

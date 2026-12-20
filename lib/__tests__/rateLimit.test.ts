@@ -1,10 +1,17 @@
-import { afterEach, beforeEach,describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  __getRateLimitMemorySize,
   __resetRateLimitMemory,
+  __setMaxMemoryEntries,
   checkRateLimit,
   enforceRateLimit,
   getClientId,
+  getRateLimitKey,
+  isValidIp,
+  MAX_MEMORY_ENTRIES,
+  pruneExpiredEntries,
+  RATE_LIMITS,
 } from "@/lib/rateLimit";
 
 // These tests exercise the in-memory fallback (no UPSTASH_* env configured),
@@ -56,6 +63,73 @@ describe("getClientId", () => {
     });
     expect(getClientId(r)).toBe("1.1.1.1");
   });
+
+  it("ignores spoofed, non-IP x-forwarded-for values", () => {
+    const r = new Request("https://x.test", {
+      headers: { "x-forwarded-for": "not-an-ip, also-bad" },
+    });
+    expect(getClientId(r)).toBe("anonymous");
+  });
+
+  it("skips junk entries and uses the first valid IP", () => {
+    const r = new Request("https://x.test", {
+      headers: { "x-forwarded-for": "spoofed, 9.9.9.9, 10.0.0.1" },
+    });
+    expect(getClientId(r)).toBe("9.9.9.9");
+  });
+
+  it("prefers platform-set headers over client-controllable x-forwarded-for", () => {
+    const r = new Request("https://x.test", {
+      headers: {
+        "x-forwarded-for": "1.2.3.4",
+        "x-real-ip": "5.6.7.8",
+      },
+    });
+    expect(getClientId(r)).toBe("5.6.7.8");
+  });
+
+  it("accepts IPv6 values", () => {
+    const r = new Request("https://x.test", {
+      headers: { "x-forwarded-for": "2001:db8::1" },
+    });
+    expect(getClientId(r)).toBe("2001:db8::1");
+  });
+
+  it("rejects malformed IPs", () => {
+    expect(isValidIp("999.999.999.999")).toBe(false);
+    expect(isValidIp("256.0.0.1")).toBe(false);
+    expect(isValidIp("01.2.3.4")).toBe(false);
+    expect(isValidIp("not-an-ip")).toBe(false);
+    expect(isValidIp("1.2.3.4")).toBe(true);
+  });
+});
+
+describe("getRateLimitKey", () => {
+  it("uses a stable ip: bucket for identified clients", () => {
+    const r = new Request("https://x.test", {
+      headers: { "x-forwarded-for": "1.2.3.4" },
+    });
+    expect(getRateLimitKey(r)).toBe("default:ip:1.2.3.4");
+    expect(getRateLimitKey(r)).toBe(getRateLimitKey(r));
+    expect(getRateLimitKey(r, "escrow:create")).toBe("escrow:create:ip:1.2.3.4");
+  });
+
+  it("isolates unidentifiable callers instead of sharing one anonymous bucket", () => {
+    const a = getRateLimitKey(new Request("https://x.test"));
+    const b = getRateLimitKey(new Request("https://x.test"));
+    expect(a.startsWith("default:anonymous:")).toBe(true);
+    expect(b.startsWith("default:anonymous:")).toBe(true);
+    expect(a).not.toBe(b);
+  });
+});
+
+describe("RATE_LIMITS", () => {
+  it("declares distinct quotas per route class", () => {
+    expect(RATE_LIMITS.escrowRead).not.toEqual(RATE_LIMITS.escrowWrite);
+    expect(RATE_LIMITS.og.windowMs).not.toBe(RATE_LIMITS.escrowRead.windowMs);
+    expect(RATE_LIMITS.og.limit).toBeGreaterThan(0);
+    expect(RATE_LIMITS.escrowWrite.limit).toBeGreaterThan(0);
+  });
 });
 
 describe("checkRateLimit (in-memory fallback)", () => {
@@ -78,6 +152,25 @@ describe("checkRateLimit (in-memory fallback)", () => {
 
     const other = await checkRateLimit("ip-y", 1, 10_000);
     expect(other.success).toBe(true);
+  });
+
+  it("separates operation buckets while sharing requests within an operation", async () => {
+    const request = req("10.10.10.10");
+    expect(await enforceRateLimit(request, 1, 10_000, "og:image")).toBeNull();
+    expect(await enforceRateLimit(request, 1, 10_000, "escrow:create")).toBeNull();
+    expect(await enforceRateLimit(request, 1, 10_000, "og:image")).not.toBeNull();
+  });
+
+  it("separates memory buckets by requested policy", async () => {
+    expect(await checkRateLimit("same-operation", 1, 10_000)).toMatchObject({
+      success: true,
+      limit: 1,
+    });
+    expect(await checkRateLimit("same-operation", 2, 10_000)).toMatchObject({
+      success: true,
+      limit: 2,
+      remaining: 1,
+    });
   });
 
   it("resets after the window elapses", async () => {
@@ -198,5 +291,120 @@ describe("enforceRateLimit", () => {
     // Default limit is 20, so first request should pass
     const res = await enforceRateLimit(req("9.9.9.9"));
     expect(res).toBeNull();
+  });
+});
+
+describe("bounded in-memory rate-limit fallback map", () => {
+  it("removes expired one-time identifiers without requiring identical key access", async () => {
+    vi.useFakeTimers();
+    const count = 2_000;
+    for (let i = 0; i < count; i++) {
+      await checkRateLimit(`one-time-${i}`, 5, 10_000);
+    }
+    expect(__getRateLimitMemorySize()).toBe(count);
+
+    // Advance time past the 10-second window
+    vi.advanceTimersByTime(11_000);
+
+    // A subsequent request for a different key triggers opportunistic bounded cleanup
+    const result = await checkRateLimit("new-key", 5, 10_000);
+    expect(result.success).toBe(true);
+
+    // All expired one-time keys are removed; only the new key remains
+    expect(__getRateLimitMemorySize()).toBe(1);
+  });
+
+  it("cleanup does not reset valid active quotas", async () => {
+    vi.useFakeTimers();
+    // Insert 500 one-time keys with a 5s window
+    for (let i = 0; i < 500; i++) {
+      await checkRateLimit(`short-lived-${i}`, 1, 5_000);
+    }
+
+    // Insert an active client with limit 4 and a longer 20s window
+    const first = await checkRateLimit("active-user", 4, 20_000);
+    expect(first.success).toBe(true);
+    expect(first.remaining).toBe(3);
+
+    const second = await checkRateLimit("active-user", 4, 20_000);
+    expect(second.success).toBe(true);
+    expect(second.remaining).toBe(2);
+
+    // Advance 6 seconds: the one-time keys expire, but active-user is still within its 20s window
+    vi.advanceTimersByTime(6_000);
+
+    // Trigger cleanup via a separate request
+    await checkRateLimit("unrelated-key", 10, 10_000);
+
+    // Verify active-user quota was preserved and not reset
+    const third = await checkRateLimit("active-user", 4, 20_000);
+    expect(third.success).toBe(true);
+    expect(third.remaining).toBe(1);
+
+    const fourth = await checkRateLimit("active-user", 4, 20_000);
+    expect(fourth.success).toBe(true);
+    expect(fourth.remaining).toBe(0);
+
+    // 5th request breaches quota
+    const fifth = await checkRateLimit("active-user", 4, 20_000);
+    expect(fifth.success).toBe(false);
+    expect(fifth.remaining).toBe(0);
+  });
+
+  it("bounds memory behavior under large unique-key sequences", async () => {
+    vi.useFakeTimers();
+    __setMaxMemoryEntries(150);
+
+    // Send 300 unique keys within the same active window
+    for (let i = 0; i < 300; i++) {
+      await checkRateLimit(`flood-${i}`, 10, 60_000);
+    }
+
+    // Map size must never exceed the configured ceiling
+    expect(__getRateLimitMemorySize()).toBeLessThanOrEqual(150);
+  });
+
+  it("preserves active keys over stale keys during capacity eviction (LRU policy)", async () => {
+    vi.useFakeTimers();
+    __setMaxMemoryEntries(20);
+
+    // Initialise active client
+    await checkRateLimit("frequent-client", 10, 60_000);
+
+    // Flood with 40 unique one-time keys (twice the capacity), touching the frequent
+    // client every 10 keys. With a capacity of 20 it is only ever 10 keys from the
+    // eviction end, so a touch must move it to the most-recently-used end to survive.
+    for (let i = 0; i < 40; i++) {
+      await checkRateLimit(`transient-${i}`, 10, 60_000);
+      if (i % 10 === 9) {
+        await checkRateLimit("frequent-client", 10, 60_000);
+      }
+    }
+    expect(__getRateLimitMemorySize()).toBeLessThanOrEqual(20);
+
+    // Frequent client should still be present with its count intact (not evicted, not reset):
+    // first call + 4 refreshes + this one = 6, so remaining is 10 - 6 = 4.
+    const res = await checkRateLimit("frequent-client", 10, 60_000);
+    expect(res.success).toBe(true);
+    expect(res.remaining).toBe(4);
+  });
+
+  it("pruneExpiredEntries directly prunes expired keys with bounded work", () => {
+    vi.useFakeTimers();
+    const now = Date.now();
+
+    // Populate keys directly via checkRateLimit
+    for (let i = 0; i < 50; i++) {
+      void checkRateLimit(`prune-test-${i}`, 1, 5_000);
+    }
+    expect(__getRateLimitMemorySize()).toBe(50);
+
+    // Before expiry, pruning removes 0
+    expect(pruneExpiredEntries(now)).toBe(0);
+
+    // After expiry, pruning removes all 50
+    const pruned = pruneExpiredEntries(now + 6_000);
+    expect(pruned).toBe(50);
+    expect(__getRateLimitMemorySize()).toBe(0);
   });
 });

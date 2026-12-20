@@ -1,55 +1,106 @@
-import type { DisputeFormValues } from "./dispute";
+import type { DisputeFormValues, DisputeTranslator } from "./dispute";
+import {
+  DISPUTE_FIELD_LIMITS,
+  EMAIL_REGEX,
+  getDisputeError,
+  getDisputeFileError,
+  MAX_DISPUTE_FILES,
+} from "./dispute";
 
 type ErrorRecord = Partial<Record<keyof DisputeFormValues, string>>;
 
-export function validateStep1Data(formData: DisputeFormValues): ErrorRecord {
+export function validateStep1Data(
+  formData: DisputeFormValues,
+  t?: DisputeTranslator
+): ErrorRecord {
   const newErrors: ErrorRecord = {};
 
-  if (!formData.name.trim()) {
-    newErrors.name = "Name is required";
+  const name = formData.name?.trim() ?? "";
+  if (!name) {
+    newErrors.name = getDisputeError("nameRequired", t);
+  } else if (name.length > DISPUTE_FIELD_LIMITS.name) {
+    newErrors.name = getDisputeError("nameTooLong", t);
   }
-  if (!formData.email.trim()) {
-    newErrors.email = "Email is required";
-  } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-    newErrors.email = "Email is invalid";
+
+  const email = formData.email?.trim() ?? "";
+  if (!email) {
+    newErrors.email = getDisputeError("emailRequired", t);
+  } else if (email.length > DISPUTE_FIELD_LIMITS.email) {
+    newErrors.email = getDisputeError("emailTooLong", t);
+  } else if (!EMAIL_REGEX.test(email)) {
+    newErrors.email = getDisputeError("emailInvalid", t);
   }
-  if (!formData.orderNumber.trim()) {
-    newErrors.orderNumber = "Order number is required";
+
+  const orderNumber = formData.orderNumber?.trim() ?? "";
+  if (!orderNumber) {
+    newErrors.orderNumber = getDisputeError("orderNumberRequired", t);
+  } else if (orderNumber.length > DISPUTE_FIELD_LIMITS.orderNumber) {
+    newErrors.orderNumber = getDisputeError("orderNumberTooLong", t);
   }
 
   return newErrors;
 }
 
-export function validateStep2Data(formData: DisputeFormValues): ErrorRecord {
+export function validateStep2Data(
+  formData: DisputeFormValues,
+  t?: DisputeTranslator
+): ErrorRecord {
   const newErrors: ErrorRecord = {};
 
-  if (!formData.reason) {
-    newErrors.reason = "Reason is required";
+  const reason = formData.reason?.trim() ?? "";
+  if (!reason) {
+    newErrors.reason = getDisputeError("reasonRequired", t);
+  } else if (reason.length > DISPUTE_FIELD_LIMITS.reason) {
+    newErrors.reason = getDisputeError("reasonTooLong", t);
   }
-  if (!formData.description.trim()) {
-    newErrors.description = "Description is required";
-  } else if (formData.description.length < 20) {
-    newErrors.description = "Description must be at least 20 characters";
+
+  const description = formData.description?.trim() ?? "";
+  if (!description) {
+    newErrors.description = getDisputeError("descriptionRequired", t);
+  } else if (description.length < 20) {
+    newErrors.description = getDisputeError("descriptionTooShort", t);
+  } else if (description.length > DISPUTE_FIELD_LIMITS.description) {
+    newErrors.description = getDisputeError("descriptionTooLong", t);
   }
 
   return newErrors;
 }
 
-export function validateStep3Data(formData: DisputeFormValues): ErrorRecord {
+export function validateStep3Data(
+  formData: DisputeFormValues,
+  t?: DisputeTranslator
+): ErrorRecord {
   const newErrors: ErrorRecord = {};
 
   if (formData.files.length === 0) {
-    newErrors.files = "Please upload at least one file as evidence";
+    newErrors.files = getDisputeError("filesRequired", t);
+    return newErrors;
+  }
+
+  if (formData.files.length > MAX_DISPUTE_FILES) {
+    newErrors.files = getDisputeError("filesTooMany", t);
+    return newErrors;
+  }
+
+  const fileError = formData.files
+    .map((file) => getDisputeFileError(file, t))
+    .find((message): message is string => message !== null);
+
+  if (fileError) {
+    newErrors.files = fileError;
   }
 
   return newErrors;
 }
 
-export function validateStep4Data(formData: DisputeFormValues): ErrorRecord {
+export function validateStep4Data(
+  formData: DisputeFormValues,
+  t?: DisputeTranslator
+): ErrorRecord {
   const newErrors: ErrorRecord = {};
 
   if (!formData.agreeToTerms) {
-    newErrors.agreeToTerms = "You must agree to the terms";
+    newErrors.agreeToTerms = getDisputeError("agreeToTerms", t);
   }
 
   return newErrors;

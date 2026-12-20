@@ -1,16 +1,63 @@
 "use client";
 
+import { Download } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import FetchErrorState, { getFetchErrorMessage } from "@/components/ui/FetchErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { getAdminDisputes } from "@/lib/api";
+import { sanitizeCsvCell } from "@/lib/sanitize";
+import { SESSION_KEY } from "@/lib/session";
 import { formatTimeAgo } from "@/lib/utils";
 import { Dispute } from "@/types";
 import { formatUSDC } from "@/utils/currency";
+import { type CsvColumn, exportToCsv } from "@/utils/exportCsv";
+
+export interface DisputeCsvRow {
+  disputeId: string;
+  escrowId: string;
+  item: string;
+  amount: string;
+  buyerAddress: string;
+  vendorAddress: string;
+  reason: string;
+  createdDate: string;
+  status: string;
+}
+
+export const DISPUTE_CSV_COLUMNS: readonly CsvColumn<DisputeCsvRow>[] = [
+  { key: "disputeId", header: "Dispute ID" },
+  { key: "escrowId", header: "Escrow ID" },
+  { key: "item", header: "Item" },
+  { key: "amount", header: "Amount (USDC)" },
+  { key: "buyerAddress", header: "Buyer Address" },
+  { key: "vendorAddress", header: "Vendor Address" },
+  { key: "reason", header: "Reason" },
+  { key: "createdDate", header: "Created Date" },
+  { key: "status", header: "Status" },
+] as const;
+
+export function formatDisputeForCsv(dispute: Dispute): DisputeCsvRow {
+  return {
+    disputeId: sanitizeCsvCell(dispute.id ?? ""),
+    escrowId: sanitizeCsvCell(dispute.escrowId ?? dispute.escrow?.id ?? ""),
+    item: sanitizeCsvCell(dispute.escrow?.item ?? ""),
+    amount: sanitizeCsvCell(
+      dispute.escrow?.amount !== undefined ? String(dispute.escrow.amount) : ""
+    ),
+    buyerAddress: sanitizeCsvCell(dispute.buyerId || dispute.escrow?.buyerId || ""),
+    vendorAddress: sanitizeCsvCell(dispute.escrow?.vendorId ?? ""),
+    reason: sanitizeCsvCell(dispute.reason ?? ""),
+    createdDate: sanitizeCsvCell(dispute.createdAt ?? ""),
+    status: sanitizeCsvCell(dispute.status ?? ""),
+  };
+}
 
 type SortField = "date" | "amount" | "status";
 type FilterTab = "all" | "open" | "resolved";
@@ -25,6 +72,10 @@ function matchesFilter(dispute: Dispute, tab: FilterTab): boolean {
   if (tab === "all") return true;
   if (tab === "open") return dispute.status !== "RESOLVED";
   return dispute.status === "RESOLVED";
+export type StatusFilter = "all" | "open" | "resolved";
+
+function isValidStatusFilter(value: string | null): value is StatusFilter {
+  return value === "all" || value === "open" || value === "resolved";
 }
 
 function DisputesListSkeleton() {
@@ -71,6 +122,8 @@ function sortDisputes(disputes: Dispute[], field: SortField): Dispute[] {
 
 export function DisputesListClient() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { i18n } = useTranslation();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -78,9 +131,19 @@ export function DisputesListClient() {
   const [filterTab, setFilterTab] = useState<FilterTab>("all");
   const [disputes, setDisputes] = useState<Dispute[]>([]);
 
+  const queryStatus = searchParams?.get("status")?.toLowerCase() ?? null;
+  const currentStatusParam: StatusFilter = isValidStatusFilter(queryStatus) ? queryStatus : "all";
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(currentStatusParam);
+  const [prevStatusParam, setPrevStatusParam] = useState(currentStatusParam);
+
+  if (currentStatusParam !== prevStatusParam) {
+    setPrevStatusParam(currentStatusParam);
+    setStatusFilter(currentStatusParam);
+  }
+
   useEffect(() => {
     let isMounted = true;
-    const token = window.localStorage.getItem("wallet.jwt");
+    const token = window.localStorage.getItem(SESSION_KEY);
 
     if (!token) {
       router.push("/");
@@ -134,6 +197,104 @@ export function DisputesListClient() {
     buttons[nextIndex].focus();
     setFilterTab(FILTER_TABS[nextIndex].id);
   }
+  const counts = useMemo(() => {
+    const all = disputes.length;
+    const open = disputes.filter((d) => d.status.toLowerCase() !== "resolved").length;
+    const resolved = disputes.filter((d) => d.status.toLowerCase() === "resolved").length;
+    return { all, open, resolved };
+  }, [disputes]);
+
+  const filteredDisputes = useMemo(() => {
+    if (statusFilter === "open") {
+      return disputes.filter((d) => d.status.toLowerCase() !== "resolved");
+    }
+    if (statusFilter === "resolved") {
+      return disputes.filter((d) => d.status.toLowerCase() === "resolved");
+    }
+    return disputes;
+  }, [disputes, statusFilter]);
+
+  const sortedDisputes = useMemo(
+    () => sortDisputes(filteredDisputes, sortField),
+    [filteredDisputes, sortField]
+  );
+
+  const tabs: Array<{ id: StatusFilter; label: string; count: number }> = [
+    { id: "all", label: "All", count: counts.all },
+    { id: "open", label: "Open / Investigating", count: counts.open },
+    { id: "resolved", label: "Resolved", count: counts.resolved },
+  ];
+
+  const handleTabChange = (newFilter: StatusFilter) => {
+    setStatusFilter(newFilter);
+    const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
+    if (newFilter === "all") {
+      params.delete("status");
+    } else {
+      params.set("status", newFilter);
+    }
+    const qs = params.toString();
+    const newUrl = qs ? `${pathname}?${qs}` : pathname;
+    router.replace(newUrl, { scroll: false });
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
+    let nextIndex = index;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      nextIndex = (index + 1) % tabs.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      nextIndex = (index - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      event.preventDefault();
+      nextIndex = tabs.length - 1;
+    } else {
+      return;
+    }
+
+    const nextTab = tabs[nextIndex];
+    handleTabChange(nextTab.id);
+    const tabEl = document.getElementById(`tab-${nextTab.id}`);
+    tabEl?.focus();
+  };
+
+  const handleExportCsv = () => {
+    if (sortedDisputes.length === 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const filename = `trustlink-disputes-${today}.csv`;
+    const rows = sortedDisputes.map(formatDisputeForCsv);
+    exportToCsv(rows, DISPUTE_CSV_COLUMNS, filename);
+    toast.success("Dispute logs exported successfully.");
+  };
+
+  const handleExportJson = () => {
+    if (sortedDisputes.length === 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = sortedDisputes.map((dispute) => ({
+      id: dispute.id ?? "",
+      escrowId: dispute.escrowId ?? dispute.escrow?.id ?? "",
+      status: dispute.status ?? "",
+      reason: dispute.reason ?? "",
+      timestamp: dispute.createdAt ?? "",
+    }));
+    const blob = new Blob([JSON.stringify(rows, null, 2)], {
+      type: "application/json;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `trustlink-disputes-${today}.json`;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Dispute logs exported successfully.");
+  };
 
   return (
     <section 
@@ -144,22 +305,48 @@ export function DisputesListClient() {
         <div>
           <h1 id="disputes-heading" className="text-3xl font-semibold text-zinc-950 dark:text-white">Admin Disputes</h1>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400" aria-live="polite">
-            Open Disputes: <span className="font-medium">{disputes.length}</span>
+            Open Disputes: <span className="font-medium">{counts.open}</span>
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-          Sort by
-          <select
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            value={sortField}
-            onChange={(event) => setSortField(event.target.value as SortField)}
-            aria-label="Sort disputes by field"
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            id="export-disputes-button"
+            data-testid="export-disputes-button"
+            aria-label="Export Disputes"
+            onClick={handleExportCsv}
+            disabled={isLoading || sortedDisputes.length === 0}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-300"
           >
-            <option value="date">Date</option>
-            <option value="amount">Amount</option>
-            <option value="status">Status</option>
-          </select>
-        </label>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Export Disputes</span>
+          </button>
+          <button
+            type="button"
+            id="export-disputes-json-button"
+            data-testid="export-disputes-json-button"
+            aria-label="Export JSON"
+            onClick={handleExportJson}
+            disabled={isLoading || sortedDisputes.length === 0}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-300"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Export JSON</span>
+          </button>
+          <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+            Sort by
+            <select
+              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              value={sortField}
+              onChange={(event) => setSortField(event.target.value as SortField)}
+              aria-label="Sort disputes by field"
+            >
+              <option value="date">Date</option>
+              <option value="amount">Amount</option>
+              <option value="status">Status</option>
+            </select>
+          </label>
+        </div>
       </header>
 
       {!isLoading && !error ? (
@@ -236,6 +423,80 @@ export function DisputesListClient() {
         >
           <div className="space-y-4" role="list" aria-label="Disputes list">
             {filteredDisputes.map((dispute) => (
+      <div className="mb-6 border-b border-zinc-200 dark:border-zinc-800">
+        <div
+          role="tablist"
+          aria-label="Filter disputes by status"
+          className="flex space-x-2"
+        >
+          {tabs.map((tab, index) => {
+            const isSelected = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                id={`tab-${tab.id}`}
+                role="tab"
+                type="button"
+                aria-selected={isSelected}
+                aria-controls="disputes-tabpanel"
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => handleTabChange(tab.id)}
+                onKeyDown={(e) => handleKeyDown(e, index)}
+                className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  isSelected
+                    ? "border-zinc-900 text-zinc-950 dark:border-white dark:text-white"
+                    : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-200"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    isSelected
+                      ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                      : "bg-zinc-100/70 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div id="disputes-tabpanel" role="tabpanel" aria-labelledby={`tab-${statusFilter}`}>
+        {isLoading ? <DisputesListSkeleton /> : null}
+        {error ? (
+          <FetchErrorState
+            title="We couldn't load disputes"
+            message={getFetchErrorMessage(error, "Failed to load disputes.")}
+            onRetry={() => {
+              setError(null);
+              setIsLoading(true);
+              void getAdminDisputes(window.localStorage.getItem(SESSION_KEY) ?? "")
+                .then(setDisputes)
+                .catch((caught) => {
+                  setError(caught instanceof Error ? caught.message : "Failed to load disputes");
+                })
+                .finally(() => setIsLoading(false));
+            }}
+            className="min-h-[160px]"
+          />
+        ) : null}
+
+        {!isLoading && !error && sortedDisputes.length === 0 ? (
+          <p className="text-sm text-zinc-500" role="status">
+            {statusFilter === "open"
+              ? "No open disputes right now."
+              : statusFilter === "resolved"
+              ? "No resolved disputes right now."
+              : "No disputes right now."}
+          </p>
+        ) : null}
+
+        {!isLoading && !error && sortedDisputes.length > 0 ? (
+          <div className="space-y-4" role="list" aria-label="Disputes list">
+          {sortedDisputes.map((dispute) => (
             <article
               key={dispute.id}
               className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
@@ -287,6 +548,7 @@ export function DisputesListClient() {
           </div>
         </div>
       ) : null}
+      </div>
     </section>
   );
 }
