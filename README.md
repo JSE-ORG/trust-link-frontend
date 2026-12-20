@@ -1,4 +1,4 @@
-# 🌐 TrustLink — Frontend
+# TrustLink — Frontend
 
 > **The Web2 experience. The Web3 guarantee.**
 
