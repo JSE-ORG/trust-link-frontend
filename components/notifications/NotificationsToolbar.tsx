@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, CheckCheck, Search } from "lucide-react";
+import { ArrowLeft, Bell, CheckCheck, Search, X } from "lucide-react";
 
 interface NotificationsToolbarProps {
   /** Current unread notification count. */
@@ -68,9 +68,19 @@ export function NotificationsSearch({ value, onChange }: NotificationsSearchProp
           placeholder="Search notifications..."
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full rounded-full border border-zinc-200 bg-white py-2 pl-10 pr-4 text-sm text-zinc-900 focus:border-black focus:outline-none focus:ring-1 focus:ring-black focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-white dark:focus:ring-white dark:focus-visible:ring-zinc-300"
+          className="w-full rounded-full border border-zinc-200 bg-white py-2 pl-10 pr-10 text-sm text-zinc-900 focus:border-black focus:outline-none focus:ring-1 focus:ring-black focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-white dark:focus:ring-white dark:focus-visible:ring-zinc-300"
           data-testid="notifications-search"
         />
+        {value ? (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            aria-label="Clear search query"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-400 transition hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:hover:text-zinc-200 dark:focus-visible:ring-zinc-300"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
       </div>
     </div>
   );
