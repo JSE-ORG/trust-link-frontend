@@ -15,6 +15,8 @@ import { getVendorEscrows } from "@/lib/api";
 import {
   deriveNotifications,
   getReadIds,
+  getSoundAlertsEnabled,
+  playNotificationChime,
   saveReadIds,
 } from "@/lib/notifications";
 import {
@@ -244,6 +246,16 @@ export function NotificationProvider({
     }
     prevUnreadCountRef.current = unreadCount;
   }, [hasLoaded, unreadCount]);
+
+  // Chimes once when new unread notifications arrive and the user has opted
+  // into sound alerts; the first pass only records the baseline count.
+  const previousUnreadRef = useRef<number | null>(null);
+  useEffect(() => {
+    const previous = previousUnreadRef.current;
+    previousUnreadRef.current = unreadCount;
+    if (previous === null || unreadCount <= previous) return;
+    if (getSoundAlertsEnabled()) playNotificationChime();
+  }, [unreadCount]);
 
   const markAsRead = useCallback(
     (id: string) => {
