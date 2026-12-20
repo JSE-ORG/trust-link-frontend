@@ -304,6 +304,21 @@
       "descriptionRequired": "E need the description.",
       "descriptionTooLong": "Description no suppose pass {{max}} character.",
       "shippingWindowInvalid": "Choose the correct shipping window."
+    },
+    "share": {
+      "title": "Escrow Link Don Ready!",
+      "description": "Share dis link with your buyer make dem fit pay safely.",
+      "linkCopied": "Link don copy!",
+      "copyFailed": "E no fit copy",
+      "shareButton": "Share",
+      "copyLink": "Copy Link",
+      "copied": "Don Copy!",
+      "copyAriaLabel": "Copy link go clipboard",
+      "copiedAriaLabel": "Link don copy go clipboard",
+      "whatsapp": "WhatsApp",
+      "nativeTitle": "TrustLink Payment",
+      "nativeText": "Pay for your order safely with TrustLink",
+      "whatsappMessage": "Pay for your order safely with TrustLink: {{url}}"
     }
   },
   "pricing": {

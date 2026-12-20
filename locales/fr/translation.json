@@ -304,6 +304,21 @@
       "descriptionRequired": "La description est requise.",
       "descriptionTooLong": "La description doit contenir au maximum {{max}} caractères.",
       "shippingWindowInvalid": "Sélectionnez un délai de livraison valide."
+    },
+    "share": {
+      "title": "Lien d'entiercement généré !",
+      "description": "Partagez ce lien avec votre acheteur afin qu'il puisse payer en toute sécurité.",
+      "linkCopied": "Lien copié !",
+      "copyFailed": "Échec de la copie",
+      "shareButton": "Partager",
+      "copyLink": "Copier le lien",
+      "copied": "Copié !",
+      "copyAriaLabel": "Copier le lien dans le presse-papiers",
+      "copiedAriaLabel": "Lien copié dans le presse-papiers",
+      "whatsapp": "WhatsApp",
+      "nativeTitle": "Paiement TrustLink",
+      "nativeText": "Payez votre commande en toute sécurité via TrustLink",
+      "whatsappMessage": "Payez votre commande en toute sécurité via TrustLink : {{url}}"
     }
   },
   "pricing": {

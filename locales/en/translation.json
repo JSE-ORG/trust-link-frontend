@@ -307,6 +307,21 @@
       "descriptionRequired": "Description is required.",
       "descriptionTooLong": "Description must be {{max}} characters or fewer.",
       "shippingWindowInvalid": "Select a valid shipping window."
+    },
+    "share": {
+      "title": "Escrow Link Generated!",
+      "description": "Share this link with your buyer so they can securely pay.",
+      "linkCopied": "Link copied!",
+      "copyFailed": "Failed to copy",
+      "shareButton": "Share",
+      "copyLink": "Copy Link",
+      "copied": "Copied!",
+      "copyAriaLabel": "Copy link to clipboard",
+      "copiedAriaLabel": "Link copied to clipboard",
+      "whatsapp": "WhatsApp",
+      "nativeTitle": "TrustLink Payment",
+      "nativeText": "Pay for your order securely using TrustLink",
+      "whatsappMessage": "Pay for your order securely using TrustLink: {{url}}"
     }
   },
   "pricing": {

@@ -57,13 +57,17 @@ export function convertFromUSDC(
 }
 
 /**
- * Formats a USDC amount for display in the given currency (e.g. "€1,234.50").
+ * Formats a USDC amount for display in the given currency (e.g. "€1,234.50" or "1,234.50 USDC").
  * The result is approximate for every currency other than USDC/USD.
  */
 export function formatCurrency(
   value: number | string | null | undefined,
   currency: CurrencyCode
 ): string {
+  if (currency === "USDC") {
+    return formatUSDC(value);
+  }
+
   const converted = convertFromUSDC(value, currency);
   const formatted = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
