@@ -16,7 +16,7 @@ import { renderMarkdown } from "@/lib/markdown";
 import { isValidContractId } from "@/lib/stellar/contract";
 import { connectFreighter, isFreighterInstalled, signTransaction } from "@/lib/stellar/freighter";
 import { Escrow, EscrowStatusConst } from "@/types";
-import { formatUSDC } from "@/utils/currency";
+import { formatCurrency, formatUSDC, type CurrencyCode } from "@/utils/currency";
 
 const TrackingTimeline = dynamic(
   () => import("@/components/escrow/TrackingTimeline"),
@@ -70,6 +70,7 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
   const [hasExpired, setHasExpired] = useState(false);
   const [paymentStage, setPaymentStage] = useState<"idle" | "authenticating" | "submitting" | "settled">("idle");
+  const [previewCurrency, setPreviewCurrency] = useState<CurrencyCode>("USD");
 
   const amount = escrow.amount;
   const fee = useMemo(() => Number(((amount * PLATFORM_FEE_PERCENT) / 100).toFixed(2)), [amount]);
@@ -224,6 +225,32 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
             <dd className="font-semibold text-zinc-900 dark:text-zinc-100">{formatUSDC(total)}</dd>
           </div>
         </dl>
+        <div className="mt-4 space-y-1 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              {t("payment.fiatPreviewLabel")}
+            </span>
+            <label className="flex items-center gap-2">
+              <span className="sr-only">{t("payment.previewCurrency")}</span>
+              <select
+                value={previewCurrency}
+                onChange={(e) => setPreviewCurrency(e.target.value as CurrencyCode)}
+                className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
+              >
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+                <option value="GBP">GBP</option>
+                <option value="NGN">NGN</option>
+              </select>
+            </label>
+          </div>
+          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            ≈ {formatCurrency(total, previewCurrency)}
+          </p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            {t("payment.fiatPreviewDisclaimer")}
+          </p>
+        </div>
       </div>
 
       {contractAddress ? (
