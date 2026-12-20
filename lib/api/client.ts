@@ -265,12 +265,17 @@ export async function getSubscription(token?: string): Promise<GetSubscriptionRe
  * Upgrades the user's subscription level.
  *
  * @param token - Optional Bearer auth token.
+ * @param interval - Optional billing interval for the upgrade.
  * @returns Promise resolving to upgrade response.
  */
-export async function upgradeSubscription(token?: string): Promise<UpgradeSubscriptionResponse> {
+export async function upgradeSubscription(
+  token?: string,
+  interval?: "monthly" | "annual"
+): Promise<UpgradeSubscriptionResponse> {
   return request<UpgradeSubscriptionResponse>("/subscription/upgrade", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: interval ? JSON.stringify({ interval }) : undefined,
   }, token, isSubscription);
 }
 
