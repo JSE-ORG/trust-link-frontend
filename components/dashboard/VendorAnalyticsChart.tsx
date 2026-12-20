@@ -1,5 +1,7 @@
 "use client";
 
+import { BarChart3 } from "lucide-react";
+import Link from "next/link";
 import {
   CartesianGrid,
   Line,
@@ -77,6 +79,28 @@ export default function VendorAnalyticsChart({
   data,
   isMobile,
 }: VendorAnalyticsChartProps) {
+  if (data.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-4 rounded-[1.75rem] border border-dashed border-zinc-200 bg-zinc-50 p-6 text-center dark:border-zinc-800 dark:bg-zinc-900/50">
+        <BarChart3 className="h-10 w-10 text-zinc-400" aria-hidden />
+        <div className="space-y-1">
+          <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+            No completed escrows yet
+          </p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            Create your first escrow link to start tracking your transaction volume.
+          </p>
+        </div>
+        <Link
+          href="/create"
+          className="inline-flex items-center rounded-full bg-zinc-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+        >
+          Create escrow link
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={data} margin={{ top: 10, right: 10, left: -8, bottom: 0 }}>
