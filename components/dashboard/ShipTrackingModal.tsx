@@ -38,6 +38,7 @@ export default function ShipTrackingModal({
   const { t } = useTranslation();
   const [trackingId, setTrackingId] = useState("");
   const [carrier, setCarrier] = useState("Terminal Africa");
+  const [customCarrier, setCustomCarrier] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -62,19 +63,26 @@ export default function ShipTrackingModal({
       return;
     }
 
+    const trimmedCustomCarrier = customCarrier.trim();
+    if (carrier === "Other" && !trimmedCustomCarrier) {
+      setError(t("dashboard.shipment.customCarrierRequired"));
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
 
     try {
       await shipEscrow(escrowId, {
         trackingId: trimmedTrackingId,
-        carrier: carrier,
+        carrier: carrier === "Other" ? trimmedCustomCarrier : carrier,
       });
 
       onSuccess(escrowId);
       onClose();
       setTrackingId("");
       setCarrier("Terminal Africa");
+      setCustomCarrier("");
     } catch (submissionError) {
       setError(
         submissionError instanceof Error
@@ -158,6 +166,23 @@ export default function ShipTrackingModal({
               <option value="Other">{t("dashboard.shipment.otherCarrier")}</option>
             </select>
           </div>
+
+          {carrier === "Other" && (
+            <div>
+              <label htmlFor="customCarrier" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                {t("dashboard.shipment.customCarrier")}
+              </label>
+              <input
+                id="customCarrier"
+                value={customCarrier}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => setCustomCarrier(event.target.value)}
+                maxLength={64}
+                required
+                className="mt-2 w-full rounded-3xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
+                placeholder={t("dashboard.shipment.customCarrierPlaceholder")}
+              />
+            </div>
+          )}
 
           {error ? (
             <div id="tracking-error" role="alert" className="rounded-3xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-200">

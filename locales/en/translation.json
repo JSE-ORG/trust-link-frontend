@@ -78,6 +78,9 @@
       "terminalAfrica": "Terminal Africa",
       "gigl": "GIGL",
       "otherCarrier": "Other",
+      "customCarrier": "Custom carrier name",
+      "customCarrierPlaceholder": "Enter the carrier name",
+      "customCarrierRequired": "Custom carrier name is required.",
       "submit": "Submit",
       "submitting": "Submitting...",
       "submitError": "Failed to submit tracking details."
