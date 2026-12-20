@@ -37,7 +37,8 @@ function preferences(): VendorNotificationPreferences {
 }
 
 function expectMatrix(expected: VendorNotificationPreferences) {
-  expect(screen.getAllByRole("switch")).toHaveLength(10);
+  // 10 event/channel toggles plus the browser-local "Sound alerts" switch.
+  expect(screen.getAllByRole("switch")).toHaveLength(11);
   for (const [event, label] of events) {
     for (const channel of channels) {
       expect(screen.getByRole("switch", { name: `${label} ${channel}` })).toHaveAttribute(

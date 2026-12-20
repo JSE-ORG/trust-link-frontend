@@ -12,6 +12,11 @@ import {
   patchVendorNotifications,
   VendorNotificationPreferences,
 } from "@/lib/api";
+import {
+  getSoundAlertsEnabled,
+  playNotificationChime,
+  setSoundAlertsEnabled,
+} from "@/lib/notifications";
 
 type EventKey = keyof VendorNotificationPreferences;
 
@@ -40,6 +45,7 @@ export default function NotificationSettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [previewEvent, setPreviewEvent] = useState<EventKey | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(false);
 
   // Identifies the latest load; responses from older (superseded or
   // cancelled) loads are ignored so they cannot overwrite current state.
@@ -86,6 +92,17 @@ export default function NotificationSettingsPage() {
       latestLoadRef.current += 1;
     };
   }, [token, loadPreferences]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate the persisted browser-local toggle after mount
+    setSoundEnabled(getSoundAlertsEnabled());
+  }, []);
+
+  function toggleSound() {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setSoundAlertsEnabled(next);
+  }
 
   function toggle(event: EventKey, channel: "email" | "sms") {
     setPrefs((prev) => ({
@@ -267,6 +284,47 @@ export default function NotificationSettingsPage() {
               Discard changes
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Sound alerts (browser-local, independent of wallet preferences) */}
+      <div className="mt-6 rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="flex items-center justify-between gap-4 px-6 py-4">
+          <div>
+            <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+              Sound alerts
+            </p>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Play a chime when new notifications arrive while the dashboard is open.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={soundEnabled}
+            aria-label="Sound alerts"
+            onClick={toggleSound}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 ${
+              soundEnabled
+                ? "bg-zinc-900 dark:bg-zinc-100"
+                : "bg-zinc-200 dark:bg-zinc-700"
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out dark:bg-zinc-900 ${
+                soundEnabled ? "translate-x-5" : "translate-x-0"
+              }`}
+            />
+          </button>
+        </div>
+        <div className="border-t border-zinc-100 px-6 py-4 dark:border-zinc-800">
+          <button
+            type="button"
+            onClick={() => playNotificationChime()}
+            className="rounded-2xl border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            Test chime
+          </button>
         </div>
       </div>
 
