@@ -15,6 +15,7 @@ import { patchBuyerContact } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { isValidContractId } from "@/lib/stellar/contract";
 import { connectFreighter, isFreighterInstalled, signTransaction } from "@/lib/stellar/freighter";
+import { type ContactErrors, validateBuyerContact } from "@/lib/validations/payment";
 import { Escrow, EscrowStatusConst } from "@/types";
 import { type CurrencyCode, formatCurrency, formatUSDC } from "@/utils/currency";
 
@@ -35,32 +36,6 @@ const DISPLAY_CURRENCIES: Exclude<CurrencyCode, "USDC">[] = [
   "NGN",
   "GBP",
 ];
-
-
-
-interface ContactErrors {
-  base?: string;
-  email?: string;
-  phone?: string;
-}
-
-function validateContact(t: (key: string) => string, email: string, phone: string): ContactErrors {
-  const errors: ContactErrors = {};
-  const e = email.trim();
-  const p = phone.trim();
-
-  if (!e && !p) {
-    errors.base = t("payment.contactErrorBase");
-    return errors;
-  }
-  if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) {
-    errors.email = t("payment.contactErrorEmail");
-  }
-  if (p && !/^\+[1-9]\d{1,14}$/.test(p)) {
-    errors.phone = t("payment.contactErrorPhone");
-  }
-  return errors;
-}
 
 export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientProps) {
   const { t } = useTranslation();
@@ -117,7 +92,7 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
     setSuccess(null);
     setTxHash(null);
 
-    const errors = validateContact(t, email, phone);
+    const errors = validateBuyerContact({ email, phone }, t);
     if (Object.keys(errors).length > 0) {
       setContactErrors(errors);
       if (errors.email || errors.base) {
