@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,9 +40,15 @@ const mockNotifications: AppNotification[] = [
 let mockState: {
   notifications: AppNotification[];
   unreadCount: number;
+  error: Error | null;
+  hasLoaded: boolean;
+  refetch: ReturnType<typeof vi.fn>;
 } = {
   notifications: mockNotifications,
   unreadCount: 2,
+  error: null,
+  hasLoaded: true,
+  refetch: vi.fn().mockResolvedValue(undefined),
 };
 
 vi.mock("@/components/providers/NotificationProvider", () => ({
@@ -52,6 +58,9 @@ vi.mock("@/components/providers/NotificationProvider", () => ({
     markAsRead: mockMarkAsRead,
     markAllAsRead: mockMarkAllAsRead,
     isLoading: false,
+    error: mockState.error,
+    hasLoaded: mockState.hasLoaded,
+    refetch: mockState.refetch,
   }),
 }));
 
@@ -63,6 +72,9 @@ describe("NotificationBell", () => {
     mockState = {
       notifications: mockNotifications,
       unreadCount: 2,
+      error: null,
+      hasLoaded: true,
+      refetch: vi.fn().mockResolvedValue(undefined),
     };
   });
 
@@ -127,8 +139,8 @@ describe("NotificationBell", () => {
       render(<NotificationBell />);
       await user.click(getToggleButton());
       const links = within(screen.getByRole("dialog", { name: "Notifications" })).getAllByRole("link");
-      // 5 preview items + "View all notifications" = 6 links; filter escrow links
-      const escrowLinks = links.filter((l) => l.getAttribute("href")?.startsWith("/escrow/"));
+      // 5 preview items + "View all notifications" = 6 links; filter tracking links
+      const escrowLinks = links.filter((l) => l.getAttribute("href")?.startsWith("/track/"));
       expect(escrowLinks).toHaveLength(5);
     });
 
@@ -219,7 +231,9 @@ describe("NotificationBell", () => {
       const dialog = screen.getByRole("dialog", { name: "Notifications" });
       expect(dialog).toBeInTheDocument();
 
-      const focusable = container.querySelectorAll(
+      // The trap lives in the dialog, so "first" means the dialog's first control. The
+      // toggle button sits outside it, and Shift+Tab from there correctly leaves.
+      const focusable = dialog.querySelectorAll(
         'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
       );
       const first = focusable[0] as HTMLElement;
@@ -248,9 +262,10 @@ describe("NotificationBell", () => {
       await user.click(getToggleButton());
 
       const dialog = screen.getByRole("dialog", { name: "Notifications" });
-      const firstLink = within(dialog).getAllByRole("link").find((l) => l.getAttribute("href") === "/escrow/escrow-1")!;
+      const firstLink = within(dialog).getAllByRole("link").find((l) => l.getAttribute("href") === "/track/escrow-1")!;
       await user.click(firstLink);
 
+      expect(mockMarkAsRead).toHaveBeenCalledTimes(1);
       expect(mockMarkAsRead).toHaveBeenCalledWith("n1");
       expect(screen.queryByRole("dialog", { name: "Notifications" })).not.toBeInTheDocument();
     });
@@ -290,6 +305,63 @@ describe("NotificationBell", () => {
       const dialog = screen.getByRole("dialog", { name: "Notifications" });
       expect(within(dialog).getAllByText(/Test Item/).length).toBeGreaterThan(0);
       expect(within(dialog).getAllByText(/Payment received/).length).toBeGreaterThan(0);
+    });
+
+    it("distinguishes an initial failure from an empty preview and offers retry", () => {
+      mockState.notifications = [];
+      mockState.unreadCount = 0;
+      mockState.hasLoaded = false;
+      mockState.error = new Error("Offline");
+      render(<NotificationBell />);
+      fireEvent.click(getToggleButton());
+      expect(screen.getByText(/Couldn't load notifications/)).toBeInTheDocument();
+      expect(screen.queryByText("No notifications yet")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(mockState.refetch).toHaveBeenCalledOnce();
+    });
+
+    it("keeps stale preview entries visible during a failed refresh", () => {
+      mockState.error = new Error("Offline");
+      mockState.hasLoaded = true;
+      render(<NotificationBell />);
+      fireEvent.click(getToggleButton());
+      expect(screen.getByText(/Showing the last successfully loaded feed/)).toBeInTheDocument();
+      expect(screen.getByText("Payment received for Test Item")).toBeInTheDocument();
+    });
+
+    it("renders the preview list without React duplicate-key warnings when ids repeat", () => {
+      mockState.notifications = [
+        { ...mockNotifications[0], id: "duplicate-id" },
+        { ...mockNotifications[1], id: "duplicate-id" },
+      ];
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      render(<NotificationBell />);
+      fireEvent.click(getToggleButton());
+
+      const keyWarnings = consoleError.mock.calls.filter((call) =>
+        String(call[0]).toLowerCase().includes("key")
+      );
+      expect(keyWarnings).toHaveLength(0);
+      consoleError.mockRestore();
+    });
+
+    it("restores focus to trigger button when dismissed by outside click with focus inside dropdown", () => {
+      render(
+        <div>
+          <button data-testid="outside-button">Outside</button>
+          <NotificationBell />
+        </div>
+      );
+      const toggle = getToggleButton();
+      fireEvent.click(toggle);
+
+      const markAllBtn = screen.getByRole("button", { name: /mark all read/i });
+      markAllBtn.focus();
+      expect(markAllBtn).toHaveFocus();
+
+      fireEvent.mouseDown(screen.getByTestId("outside-button"));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(toggle).toHaveFocus();
     });
   });
 });

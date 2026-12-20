@@ -4,6 +4,7 @@ import React, { FormEvent, useRef,useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import useWallet from "@/hooks/useWallet";
 import { shipEscrow } from "@/lib/api";
 
 /**
@@ -36,6 +37,7 @@ export default function ShipTrackingModal({
   onSuccess,
 }: ShipTrackingModalProps) {
   const { t } = useTranslation();
+  const { token } = useWallet();
   const [trackingId, setTrackingId] = useState("");
   const [carrier, setCarrier] = useState("Terminal Africa");
   const [customCarrier, setCustomCarrier] = useState("");
@@ -65,7 +67,14 @@ export default function ShipTrackingModal({
 
     const trimmedCustomCarrier = customCarrier.trim();
     if (carrier === "Other" && !trimmedCustomCarrier) {
+    const trimmedCarrier = customCarrier.trim();
+    if (carrier === "Other" && !trimmedCarrier) {
       setError(t("dashboard.shipment.customCarrierRequired"));
+      return;
+    }
+
+    if (!token) {
+      setError(t("dashboard.reconnectPrompt"));
       return;
     }
 
@@ -77,6 +86,8 @@ export default function ShipTrackingModal({
         trackingId: trimmedTrackingId,
         carrier: carrier === "Other" ? trimmedCustomCarrier : carrier,
       });
+        carrier: carrier === "Other" ? trimmedCarrier : carrier,
+      }, token);
 
       onSuccess(escrowId);
       onClose();
@@ -158,7 +169,10 @@ export default function ShipTrackingModal({
             <select
               id="carrier"
               value={carrier}
-              onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setCarrier(event.target.value)}
+              onChange={(event: React.ChangeEvent<HTMLSelectElement>) => {
+                setCarrier(event.target.value);
+                setError(null);
+              }}
               className="mt-2 w-full rounded-3xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
             >
               <option value="Terminal Africa">{t("dashboard.shipment.terminalAfrica")}</option>
@@ -183,6 +197,29 @@ export default function ShipTrackingModal({
               />
             </div>
           )}
+          <div className={`grid transition-[grid-template-rows,opacity] duration-200 ${carrier === "Other" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+            <div className="min-h-0 overflow-hidden">
+              {carrier === "Other" && (
+                <div className="pb-1">
+                  <label htmlFor="customCarrier" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    {t("dashboard.shipment.customCarrier")}
+                  </label>
+                  <input
+                    id="customCarrier"
+                    value={customCarrier}
+                    onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                      setCustomCarrier(event.target.value);
+                      if (error === t("dashboard.shipment.customCarrierRequired")) setError(null);
+                    }}
+                    placeholder={t("dashboard.shipment.customCarrierPlaceholder")}
+                    aria-invalid={error === t("dashboard.shipment.customCarrierRequired")}
+                    aria-describedby={error === t("dashboard.shipment.customCarrierRequired") ? "tracking-error" : undefined}
+                    className="mt-2 w-full rounded-3xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
 
           {error ? (
             <div id="tracking-error" role="alert" className="rounded-3xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-200">

@@ -117,16 +117,47 @@ stateDiagram-v2
 
 ## Getting Started
 
+> **Working without a wallet or backend?** Read the [Local Development & Mock Mode Guide](docs/LOCAL_DEVELOPMENT_MOCK_MODE.md). It explains what the two mock flags do (and do not do), how to work with Storybook, Vitest and Playwright without a wallet, and how to set up Freighter and Friendbot for real Testnet testing, with troubleshooting for common Freighter errors.
+
 ### Prerequisites
 
-- Node.js `18.17+`
-- npm / yarn / pnpm
-- [Freighter Wallet](https://freighter.app/) browser extension (for testing wallet flows)
-- A running instance of the [TrustLink Backend](https://github.com/your-org/trustlink-backend)
+- Node.js `22` (see `.nvmrc` and CI workflows; run `nvm use` or `nvm install` to match)
+- npm (lockfile installation via `package-lock.json`; run `npm ci`)
+- [Freighter Wallet](https://freighter.app/) browser extension (only required for wallet/escrow contract flows)
+- A running instance of the [TrustLink Backend](https://github.com/your-org/trustlink-backend) (only required for live backend API flows)
+
+### Clean-Clone Checklist
+
+Follow this checklist to verify your setup depending on your focus:
+
+#### 1. Frontend-Only Verification (No Wallet or Backend Required)
+- [ ] Run `nvm use` (or ensure Node.js 22 is active via `node -v`).
+- [ ] Run `npm ci` to install dependencies matching `package-lock.json`.
+- [ ] Run `npm run type-check` to verify TypeScript types.
+- [ ] Run `npm run lint` to execute ESLint.
+- [ ] Run `npm run test` to execute Vitest unit tests.
+- [ ] Run `npm run dev` and open [http://localhost:3000](http://localhost:3000) to browse UI components and static flows.
+
+#### 2. Wallet & Backend Integration (Testnet & Live Flows)
+- [ ] Copy `.env.example` to `.env.local`: `cp .env.example .env.local`.
+- [ ] Review the required testnet variables in `.env.local`:
+  - `NEXT_PUBLIC_CONTRACT_ID`: Soroban contract ID deployed on Stellar Testnet.
+  - `NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE`: `"Test SDF Network ; September 2015"` for Testnet.
+- [ ] Ensure TrustLink backend is running at `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`).
+- [ ] Install Freighter wallet extension in Chrome/Firefox/Brave, switch network to **Testnet**, and fund your address using [Stellar Friendbot](https://friendbot.stellar.org/).
 
 ### Environment Variables
 
 Create a `.env.local` file at the project root:
+
+```bash
+cp .env.example .env.local
+```
+
+> **Note on Testnet Defaults:**
+> `.env.example` provides a public testnet contract ID and the Testnet passphrase so local development can start immediately.
+> - Update `NEXT_PUBLIC_CONTRACT_ID` and `NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE` when using a custom contract deployment or network.
+> - Mock payments are enabled by default for local convenience. Set `NEXT_PUBLIC_ESCROW_MOCK_PAYMENTS=false` to submit live Testnet payments.
 
 ```env
 # Backend API
@@ -134,7 +165,8 @@ NEXT_PUBLIC_API_URL=http://localhost:3001
 
 # Stellar Network
 NEXT_PUBLIC_STELLAR_NETWORK=testnet
-NEXT_PUBLIC_CONTRACT_ID=C...              # Your deployed Soroban contract ID
+NEXT_PUBLIC_CONTRACT_ID=C...              # Your deployed Soroban contract ID (required for contract transactions)
+NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE=Test SDF Network ; September 2015 # Required for transaction signing
 NEXT_PUBLIC_USDC_CONTRACT=C...            # USDC token contract address (testnet)
 
 # Horizon RPC
@@ -152,8 +184,11 @@ NEXT_PUBLIC_POSTHOG_KEY=phc_...
 git clone https://github.com/your-org/trustlink-frontend
 cd trustlink-frontend
 
-# Install dependencies
-npm install
+# Align Node version with checked-in .nvmrc
+nvm use
+
+# Install dependencies using clean install from lockfile
+npm ci
 
 # Start the development server
 npm run dev
@@ -178,7 +213,7 @@ npm start
 
 **Solution**:
 
-1. Check the required Node.js version in `.nvmrc` (requires Node.js 18.17+)
+1. Check the required Node.js version in `.nvmrc` (requires Node.js 22)
 2. Install and use the correct version:
 
    ```bash
@@ -187,13 +222,13 @@ npm start
    nvm use
 
    # Verify version
-   node --version  # Should be 18.17 or higher
+   node --version  # Should be 22.x
    ```
 
-3. Delete `node_modules` and reinstall:
+3. Delete `node_modules` and reinstall using clean install:
    ```bash
-   rm -rf node_modules package-lock.json
-   npm install
+   rm -rf node_modules
+   npm ci
    ```
 
 ### Missing Environment Variables
@@ -308,7 +343,7 @@ PORT=3001 npm run dev
 
 **Solution**:
 
-1. Ensure you're using Node.js 18.17+ (older versions are slower)
+1. Ensure you're using Node.js 22 (matching `.nvmrc` and CI)
 2. Reduce polling intervals in development:
    ```typescript
    // Temporarily disable or increase polling intervals
@@ -322,6 +357,8 @@ PORT=3001 npm run dev
 For more detailed configuration information, see:
 
 - `docs/ENV_VARS.md` - Complete environment variable documentation (also available as `ENV_VARS.md` at root)
+- `docs/SERVICE_WORKER.md` - Service worker offline fallback and update lifecycle guide
+- `docs/LOCALIZATION.md` - Localization (i18n) key conventions and contribution guide
 - `DEPLOYMENT.md` - Production deployment checklist
 - `CONTRIBUTING.md` - Development workflow and guidelines
 
@@ -383,22 +420,38 @@ const {
 
 ## Testing
 
+TrustLink uses **Vitest** for unit and component testing and **Playwright** for end-to-end integration flows. For full documentation on Next.js module shims, dual-layer fixture architecture, and CI status, see the [Test Selection & Fixture Architecture Guide](docs/TEST_SELECTION_AND_FIXTURES.md).
+
 ```bash
-# Unit tests (Jest + React Testing Library)
+# Unit + component tests (Vitest + React Testing Library)
 npm run test
 
-# End-to-end tests (Playwright)
-npm run test:e2e
+# Run a specific unit test file
+npx vitest run components/providers/SubscriptionProvider.test.tsx
 
-# End-to-end tests in Playwright UI mode (interactive debugging)
-npm run test:e2e:ui
+# Unit tests in interactive watch mode
+npm run test:watch
+
+# Unit tests with coverage report
+npm run test:coverage
 
 # Type checking
 npm run type-check
 
 # Lint
 npm run lint
+
+# End-to-end tests (Playwright — requires prior `npm run build`)
+npm run test:e2e
+
+# End-to-end tests in Playwright UI mode (interactive debugging)
+npm run test:e2e:ui
+
+# Storybook UI workshop (port 6006)
+npm run storybook
 ```
+
+Subscription provider tests cover cache freshness and expiry, explicit refetch after an upgrade, and FREE/loading/PRO states in `ProGate` and `UpgradeCTA`. Run this suite with `npx vitest run components/providers/SubscriptionProvider.test.tsx`.
 
 ### Test Coverage Goals
 

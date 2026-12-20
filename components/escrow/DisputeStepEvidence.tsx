@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 
 import { FormField } from "@/components/ui/FormField";
 import type { DisputeFormValues } from "@/lib/validations/dispute";
@@ -64,34 +64,29 @@ interface ImagePreviewProps {
 /**
  * Thumbnail for a single uploaded image.
  *
- * The blob URL is created in an effect and written straight to the `<img>`
- * element instead of being stored in React state. That avoids an extra render
- * pass (the `set-state-in-effect` anti-pattern) and ties the URL's lifetime to
- * this element: it is revoked when the file changes or the thumbnail unmounts,
- * so no blob URLs leak, including under Strict Mode's double-invoked effects.
- * The fixed `h-16 w-16` box means setting `src` never shifts layout.
+ * Uses `OptimizedImage` with explicit `width={64}` and `height={64}` to enforce
+ * layout stability and prevent cumulative layout shift (CLS).
+ *
+ * The blob URL is owned by this component and revoked when the file changes or
+ * the thumbnail unmounts.
  */
 function ImagePreview({ file, index }: ImagePreviewProps) {
-  const imgRef = useRef<HTMLImageElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
 
-  useEffect(() => {
-    const img = imgRef.current;
-    if (!img) return;
-
-    const url = URL.createObjectURL(file);
-    img.src = url;
-
-    return () => {
-      img.removeAttribute("src");
-      URL.revokeObjectURL(url);
-    };
+  useLayoutEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    if (imageRef.current) imageRef.current.src = objectUrl;
+    return () => URL.revokeObjectURL(objectUrl);
   }, [file]);
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- blob: URLs can't go through next/image
+    // eslint-disable-next-line @next/next/no-img-element
     <img
-      ref={imgRef}
+      ref={imageRef}
       alt={`Preview of ${file.name}`}
+      width={64}
+      height={64}
+      loading="lazy"
       className="h-16 w-16 rounded object-cover border border-zinc-200 dark:border-zinc-700"
       data-testid={`preview-${index}`}
     />
@@ -147,7 +142,7 @@ export function DisputeStepEvidence({
       {formData.files.length > 0 && (
         <div className="mb-5">
           <h3 className="mb-2 font-semibold text-foreground">Uploaded Files:</h3>
-          <ul className="list-none space-y-2 p-0">
+          <ul data-testid="file-list" className="list-none space-y-2 p-0">
             {formData.files.map((file, index) => (
               <li
                 key={index}

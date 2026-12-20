@@ -2,6 +2,7 @@
 
 import { Lock, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 
 import { useSubscription } from "@/components/providers/SubscriptionProvider";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -20,6 +21,7 @@ export default function ProGate({
   children,
   variant = "block",
 }: ProGateProps) {
+  const { t } = useTranslation();
   const { isPro, isLoading } = useSubscription();
 
   if (isLoading) {
@@ -28,7 +30,10 @@ export default function ProGate({
         className="rounded-3xl border border-zinc-200 bg-white px-6 py-12 dark:border-zinc-800 dark:bg-zinc-950"
         role="status"
         aria-live="polite"
-        aria-label={`Loading ${feature}`}
+        aria-label={t("subscription.loadingFeature", {
+          feature,
+          defaultValue: `Loading ${feature}`,
+        })}
       >
         <div className="mx-auto flex max-w-md flex-col items-center gap-4 text-center">
           <Skeleton className="h-14 w-14 rounded-full" />
@@ -51,10 +56,17 @@ export default function ProGate({
       </span>
       <div>
         <p className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-          {feature} is a Pro feature
+          {t("subscription.proFeatureTitle", {
+            feature,
+            defaultValue: `${feature} is a Pro feature`,
+          })}
         </p>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          {description ?? "Upgrade to Pro to unlock this and all other Pro features."}
+          {description ??
+            t("subscription.proFeatureDescription", {
+              defaultValue:
+                "Upgrade to Pro to unlock this and all other Pro features.",
+            })}
         </p>
       </div>
       <Link
@@ -62,7 +74,7 @@ export default function ProGate({
         className="flex items-center gap-2 rounded-full bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-600"
       >
         <Sparkles className="h-4 w-4" />
-        Upgrade to Pro
+        {t("subscription.upgradeToPro", { defaultValue: "Upgrade to Pro" })}
       </Link>
     </div>
   );

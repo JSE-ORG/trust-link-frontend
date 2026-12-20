@@ -13,12 +13,15 @@ import { getStellarExpertTxUrl } from "@/lib/explorer";
 import { generateReceiptPDF } from "@/lib/pdf";
 import { buildContractInvocation, parseContractError } from "@/lib/stellar/contract";
 import { signTransaction } from "@/lib/stellar/freighter";
+import { validateBuyerContact } from "@/lib/validations/payment";
 import { EscrowStatusConst } from "@/types";
+import { formatUSDC } from "@/utils/currency";
 
 
 export interface PaymentFormProps {
   escrowId: string;
   itemName: string;
+  /** Escrow item amount in USDC; fees and total use the same asset. */
   amount: number;
   protocolFee: number;
   total: number;
@@ -40,9 +43,6 @@ function truncateHash(hash: string) {
 
 /** Set to "true" to keep using the mocked transaction pipeline (development only). */
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
-
-const DEFAULT_SOROBAN_RPC_URL =
-  process.env.NEXT_PUBLIC_SOROBAN_RPC_URL || "https://soroban-testnet.stellar.org";
 
 /**
  * Builds the real funding transaction XDR for the escrow contract via
@@ -151,10 +151,11 @@ export default function PaymentForm({
 }: PaymentFormProps) {
   const { t } = useTranslation();
   const { status: walletStatus, publicKey } = useWallet();
-  const { network } = useNetwork();
+  const { network, config } = useNetwork();
   const [internalFormState, setInternalFormState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [internalErrorMessage, setInternalErrorMessage] = useState<string | null>(null);
   const [internalTxHash, setInternalTxHash] = useState<string | null>(null);
+  const [confirmedNetwork, setConfirmedNetwork] = useState<typeof network | null>(null);
   const [paidAt, setPaidAt] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [sendReceipt, setSendReceipt] = useState(false);
@@ -187,20 +188,22 @@ export default function PaymentForm({
     }
 
     if (sendReceipt) {
-      if (!buyerEmail.trim() || !validateEmail(buyerEmail)) {
-        setEmailError("Enter a valid email address.");
+      const contactErrors = validateBuyerContact({
+        email: buyerEmail,
+        emailReceipt: true,
+      });
+      if (contactErrors.email) {
+        setEmailError(contactErrors.email);
         return;
       }
     }
     setEmailError(null);
 
     try {
+      // Keep every stage of this attempt on the network selected at submission.
+      const attemptNetwork = { ...config, network };
       setInternalFormState("loading");
       setInternalErrorMessage(null);
-
-      const networkPassphrase =
-        process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE ||
-        "Test SDF Network ; September 2015";
 
       const xdr = USE_MOCKS
         ? await mockFetchTransactionXdr(escrowId)
@@ -208,17 +211,17 @@ export default function PaymentForm({
             escrowId,
             escrowContractId,
             sourceAccount: publicKey ?? "",
-            network: network === "mainnet" ? "PUBLIC" : "TESTNET",
+            network: attemptNetwork.network === "mainnet" ? "PUBLIC" : "TESTNET",
           });
 
-      const signedXdr = await signTransaction(xdr, networkPassphrase);
+      const signedXdr = await signTransaction(xdr, attemptNetwork.networkPassphrase);
 
       const hash = USE_MOCKS
         ? await mockSubmitTransaction(signedXdr)
         : await submitTransaction(
             signedXdr,
-            DEFAULT_SOROBAN_RPC_URL,
-            networkPassphrase
+            attemptNetwork.rpcUrl,
+            attemptNetwork.networkPassphrase
           );
 
       if (sendReceipt && buyerEmail.trim()) {
@@ -233,6 +236,7 @@ export default function PaymentForm({
       }
 
       setInternalTxHash(hash);
+      setConfirmedNetwork(attemptNetwork.network);
       setPaidAt(new Date().toISOString());
       setInternalFormState("success");
       toast.success(t("payment.confirmationTitle") || "Payment successful");
@@ -295,19 +299,19 @@ export default function PaymentForm({
         <div className="flex justify-between border-b border-zinc-100 pb-4 dark:border-zinc-800">
           <span className="text-zinc-500 dark:text-zinc-400">{t("payment.item") || "Item Amount"}</span>
           <span className="font-medium text-zinc-900 dark:text-zinc-100">
-            XLM {amount}
+            {formatUSDC(amount)}
           </span>
         </div>
         <div className="flex justify-between border-b border-zinc-100 pb-4 dark:border-zinc-800">
           <span className="text-zinc-500 dark:text-zinc-400">{t("payment.platformFee", { percent: 1.5 }) || "Protocol Fee"}</span>
           <span className="font-medium text-zinc-900 dark:text-zinc-100">
-            XLM {protocolFee}
+            {formatUSDC(protocolFee)}
           </span>
         </div>
         <div className="flex justify-between pt-2">
           <span className="font-semibold text-zinc-900 dark:text-zinc-100">{t("payment.total") || "Total"}</span>
           <span className="font-bold text-zinc-900 dark:text-zinc-100">
-            XLM {total}
+            {formatUSDC(total)}
           </span>
         </div>
       </div>
@@ -321,7 +325,7 @@ export default function PaymentForm({
             {t("payment.txHash") || "Transaction"}: {truncateHash(txHash)}
           </p>
           <a
-            href={getStellarExpertTxUrl(txHash, network)}
+            href={getStellarExpertTxUrl(txHash, confirmedNetwork ?? network)}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-3 inline-block text-sm font-medium text-green-700 underline hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"

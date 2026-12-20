@@ -22,11 +22,20 @@
     "fromLabel": "From",
     "toLabel": "To",
     "clearDates": "Clear dates",
+    "presets": {
+      "today": "Today",
+      "last7Days": "Last 7 Days",
+      "last30Days": "Last 30 Days",
+      "thisMonth": "This Month"
+    },
     "showingPage": "Showing page",
     "ofPages": "of",
     "previous": "Previous",
     "next": "Next",
     "dismiss": "Dismiss",
+    "sessionExpired": "Session expired",
+    "reconnectPrompt": "Please reconnect your wallet to continue.",
+    "reconnectWallet": "Reconnect Wallet",
     "metadata": {
       "pageTitle": "Dashboard | TrustLink",
       "pageDescription": "Manage your escrows, track shipments, and review your TrustLink dashboard.",
@@ -50,6 +59,10 @@
     "view": "View",
     "cancel": "Cancel",
     "markShipped": "Mark Shipped",
+    "escrowId": "Escrow ID",
+    "copyEscrowId": "Copy escrow ID",
+    "escrowIdCopied": "Escrow ID copied to clipboard",
+    "escrowIdCopyError": "Unable to copy escrow ID.",
     "cancelEscrowSuccess": "Escrow cancelled successfully",
     "cancelEscrowError": "Failed to cancel escrow.",
     "loadEscrowsError": "Failed to load vendor escrows.",
@@ -83,7 +96,10 @@
       "customCarrierRequired": "Custom carrier name is required.",
       "submit": "Submit",
       "submitting": "Submitting...",
-      "submitError": "Failed to submit tracking details."
+      "submitError": "Failed to submit tracking details.",
+      "customCarrier": "Carrier name",
+      "customCarrierPlaceholder": "e.g., DHL, FedEx, Local Courier",
+      "customCarrierRequired": "Enter a carrier name."
     },
     "pdfExport": {
       "noTransactions": "No transactions to export",
@@ -123,7 +139,16 @@
       "tooltipTransactionVolume": "Transaction volume: {{amount}}",
       "tooltipAverageOrder": "Average order: {{amount}}",
       "tooltipCompletionRate": "Completion rate: {{rate}}",
-      "tooltipDisputeRate": "Dispute rate: {{rate}}"
+      "tooltipDisputeRate": "Dispute rate: {{rate}}",
+      "viewDataTable": "View as data table",
+      "viewChart": "View as chart",
+      "dataTableCaption": "Daily vendor analytics data table showing transaction volume, average order value, completion rate, and dispute rate",
+      "date": "Date",
+      "emptyChart": {
+        "title": "No transaction volume yet",
+        "description": "Start creating escrow payment links to see your analytics and performance trends here.",
+        "createButton": "Create an Escrow"
+      }
     }
   },
   "payment": {
@@ -157,7 +182,15 @@
     "contactErrorBase": "Please provide at least one contact method.",
     "contactErrorEmail": "Enter a valid email address.",
     "contactErrorPhone": "Enter a valid phone number in E.164 format (e.g. +12125551234).",
+    "description": "Description",
+    "sendEmailReceipt": "Send receipt to this email",
+    "contractUnavailable": "The escrow contract address is unavailable. Contact the vendor to verify the contract before paying.",
     "alreadyFunded": "This escrow is already funded.",
+    "alreadyShipped": "This order has already shipped. No further payment is needed.",
+    "alreadyCompleted": "This escrow is completed. No further payment is needed.",
+    "alreadyReleased": "The escrow funds have already been released. No further payment is needed.",
+    "alreadyRefunded": "This escrow has been refunded and cannot be funded again.",
+    "alreadyDisputed": "This escrow is under dispute. Payment is unavailable.",
     "shipmentTracking": "Shipment Tracking",
     "expiredMessage": "This escrow has expired and can no longer be funded.",
     "freighterNotInstalled": "Freighter is not installed. Please install Freighter to continue.",
@@ -193,7 +226,25 @@
     "disputeInProgress": "Dispute in Progress",
     "disputeMessage": "A dispute has been raised for this order. Our team is reviewing the case and will resolve it shortly.",
     "orderNotFound": "Order Not Found",
-    "orderNotFoundDesc": "We couldn't find an order with the ID:"
+    "orderNotFoundDesc": "We couldn't find an order with the ID:",
+    "loadErrorTitle": "We couldn't load tracking status",
+    "loadError": "Failed to load tracking status.",
+    "goToStage": "Go to stage {{stage}}",
+    "escrowMilestones": "Escrow milestones",
+    "escrowCompleted": "Escrow completed",
+    "escrowCompletedDesc": "The escrow has been settled",
+    "carrierTracking": "Carrier tracking",
+    "carrier": "Carrier",
+    "trackingNumber": "Tracking number",
+    "carrierStatus": "Carrier status",
+    "estimatedDelivery": "Estimated delivery",
+    "carrierEvents": "Carrier events",
+    "noCarrierEvents": "No carrier events are available yet.",
+    "noTracking": "Tracking details are not available yet. If your order has not shipped, check back after shipment.",
+    "carrierLoadErrorTitle": "We couldn’t load carrier tracking",
+    "carrierLoadError": "Carrier tracking is temporarily unavailable. Your escrow details are still available.",
+    "retry": "Check again",
+    "dateUnavailable": "Date unavailable"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -204,7 +255,25 @@
   "footer": {
     "language": "Language",
     "selectLanguage": "Select language",
-    "copyright": "TrustLink"
+    "copyright": "TrustLink",
+    "links": {
+      "product": "Product",
+      "dashboard": "Dashboard",
+      "create": "Create escrow",
+      "tracking": "Track an order",
+      "pricing": "Pricing",
+      "resources": "Resources",
+      "docs": "Documentation",
+      "stellarExplorer": "Stellar Explorer",
+      "github": "GitHub repository",
+      "company": "Company",
+      "about": "About us",
+      "contact": "Contact",
+      "legal": "Legal",
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy",
+      "comingSoon": "Legal documents are coming soon."
+    }
   },
   "about": {
     "title": "About TrustLink",
@@ -228,5 +297,85 @@
     "feature2Text": "Settle transactions quickly on the Stellar network.",
     "feature3Title": "Built for Vendors",
     "feature3Text": "Tools designed to help you grow and manage escrows."
+  },
+  "escrow": {
+    "feeBreakdown": {
+      "itemPrice": "Item Price",
+      "platformFee": "TrustLink Escrow Fee ({{percent}}%)",
+      "vendorPayout": "Estimated Vendor Payout"
+    },
+    "errors": {
+      "itemNameRequired": "Item name is required.",
+      "itemNameTooLong": "Item name must be {{max}} characters or fewer.",
+      "priceRequired": "Price is required.",
+      "priceFormat": "Enter a positive amount in USDC using numbers only (for example 123.45).",
+      "priceTooSmall": "Price must be at least {{min}} USDC.",
+      "priceTooLarge": "Price must be {{max}} USDC or less.",
+      "descriptionRequired": "Description is required.",
+      "descriptionTooLong": "Description must be {{max}} characters or fewer.",
+      "shippingWindowInvalid": "Select a valid shipping window."
+    },
+    "share": {
+      "title": "Escrow Link Generated!",
+      "description": "Share this link with your buyer so they can securely pay.",
+      "linkCopied": "Link copied!",
+      "copyFailed": "Failed to copy",
+      "shareButton": "Share",
+      "copyLink": "Copy Link",
+      "copied": "Copied!",
+      "copyAriaLabel": "Copy link to clipboard",
+      "copiedAriaLabel": "Link copied to clipboard",
+      "whatsapp": "WhatsApp",
+      "nativeTitle": "TrustLink Payment",
+      "nativeText": "Pay for your order securely using TrustLink",
+      "whatsappMessage": "Pay for your order securely using TrustLink: {{url}}"
+    }
+  },
+  "pricing": {
+    "billingCycle": "Billing cycle",
+    "monthly": "Monthly",
+    "annual": "Annual",
+    "save": "Save 20%",
+    "billedAnnually": "${{amount}} billed annually",
+    "perMonth": "/month"
+  },
+  "network": {
+    "offlineBanner": {
+      "message": "You are offline. Some features may be unavailable until your connection is restored.",
+      "checkConnection": "Check connection",
+      "checking": "Checking...",
+      "connectionRestored": "Connection restored. You are back online.",
+      "stillOffline": "Still offline. Please check your network connection."
+    }
+  },
+  "common": {
+    "dismiss": "Dismiss"
+  },
+  "subscription": {
+    "loadingFeature": "Loading {{feature}}",
+    "proFeatureTitle": "{{feature}} is a Pro feature",
+    "proFeatureDescription": "Upgrade to Pro to unlock this and all other Pro features.",
+    "upgradeToPro": "Upgrade to Pro"
+  },
+  "dispute": {
+    "errors": {
+      "nameRequired": "Name is required",
+      "nameTooLong": "Name is too long",
+      "emailRequired": "Email is required",
+      "emailInvalid": "Email is invalid",
+      "emailTooLong": "Email is too long",
+      "orderNumberRequired": "Order number is required",
+      "orderNumberTooLong": "Order number is too long",
+      "reasonRequired": "Reason is required",
+      "reasonTooLong": "Reason is too long",
+      "descriptionRequired": "Description is required",
+      "descriptionTooShort": "Description must be at least 20 characters",
+      "descriptionTooLong": "Description is too long",
+      "filesRequired": "Please upload at least one file as evidence",
+      "filesTooMany": "You can upload a maximum of {{maxFiles}} files",
+      "fileTooLarge": "Each file must be 10 MB or smaller.",
+      "fileType": "Please upload an image (JPG, PNG, WebP) or PDF.",
+      "agreeToTerms": "You must agree to the terms"
+    }
   }
 }

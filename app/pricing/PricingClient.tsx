@@ -4,10 +4,12 @@ import { Check, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { clearSubscriptionCache, useSubscription } from "@/components/providers/SubscriptionProvider";
 import { upgradeSubscription } from "@/lib/api";
+import { SESSION_KEY } from "@/lib/session";
 
 const FREE_FEATURES = [
   { label: "Up to 10 escrows per month", included: true },
@@ -36,11 +38,13 @@ function FeatureRow({ label, included }: { label: string; included: boolean }) {
     <li className="flex items-center gap-3">
       {included ? (
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40">
-          <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+          <Check aria-hidden="true" className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+          <span className="sr-only">Included: </span>
         </span>
       ) : (
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800">
-          <X className="h-3 w-3 text-zinc-400" />
+          <X aria-hidden="true" className="h-3 w-3 text-zinc-400" />
+          <span className="sr-only">Not included: </span>
         </span>
       )}
       <span
@@ -58,6 +62,7 @@ function FeatureRow({ label, included }: { label: string; included: boolean }) {
 
 export default function PricingClient() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { isPro, isLoading, refetch } = useSubscription();
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +72,7 @@ export default function PricingClient() {
   async function handleUpgrade() {
     const token =
       typeof window !== "undefined"
-        ? (localStorage.getItem("wallet.jwt") ?? undefined)
+        ? (localStorage.getItem(SESSION_KEY) ?? undefined)
         : undefined;
 
     if (!token) {
@@ -93,7 +98,7 @@ export default function PricingClient() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-12 dark:bg-black">
+    <div className="min-h-screen bg-zinc-50 px-6 py-12 dark:bg-black">
       <div className="mx-auto max-w-4xl">
         {/* Header */}
         <div className="mb-12 text-center">
@@ -202,7 +207,34 @@ export default function PricingClient() {
               <p className="text-sm font-semibold uppercase tracking-wider text-amber-500">
                 Pro
               </p>
-              <div className="mt-2 flex items-end gap-1">
+              <div className="mt-4" role="radiogroup" aria-label={t("pricing.billingCycle")}>
+                <div className="inline-flex rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
+                  {(["monthly", "annual"] as const).map((cycle) => (
+                    <button
+                      key={cycle}
+                      type="button"
+                      role="radio"
+                      aria-checked={billingCycle === cycle}
+                      tabIndex={billingCycle === cycle ? 0 : -1}
+                      onClick={() => setBillingCycle(cycle)}
+                      onKeyDown={(event) => {
+                        if (["ArrowLeft", "ArrowRight", " ", "Enter"].includes(event.key)) {
+                          event.preventDefault();
+                          const nextCycle = event.key === "ArrowLeft" ? "monthly" : event.key === "ArrowRight" ? "annual" : cycle;
+                          setBillingCycle(nextCycle);
+                          document.getElementById(`billing-${nextCycle}`)?.focus();
+                        }
+                      }}
+                      id={`billing-${cycle}`}
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${billingCycle === cycle ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white" : "text-zinc-500 dark:text-zinc-400"}`}
+                    >
+                      {t(`pricing.${cycle}`)}
+                      {cycle === "annual" && <span className="ml-1.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">{t("pricing.save")}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-2 flex items-end gap-1 transition-all duration-200">
                 <span className="text-4xl font-bold text-zinc-950 dark:text-white">
                   ${isAnnual ? "182.40" : "19"}
                 </span>
@@ -215,6 +247,11 @@ export default function PricingClient() {
                   20% off — that&apos;s $15.20/month
                 </p>
               )}
+                  ${billingCycle === "annual" ? "23" : "29"}
+                </span>
+                <span className="mb-1 text-sm text-zinc-400">{t("pricing.perMonth")}</span>
+              </div>
+              {billingCycle === "annual" && <p className="mt-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">{t("pricing.billedAnnually", { amount: 276 })}</p>}
               <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
                 For growing vendors who need advanced tools.
               </p>
@@ -261,20 +298,23 @@ export default function PricingClient() {
 
         {/* Feature comparison table */}
         <div className="mt-16">
-          <h2 className="mb-6 text-center text-xl font-semibold text-zinc-900 dark:text-zinc-100">
+          <h2 id="pricing-comparison-heading" className="mb-6 text-center text-xl font-semibold text-zinc-900 dark:text-zinc-100">
             Full feature comparison
           </h2>
-          <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto rounded-3xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+            <table className="w-full min-w-[500px] text-sm" aria-labelledby="pricing-comparison-heading">
+              <caption className="sr-only">
+                Comparison of features available across Free and Pro plans
+              </caption>
               <thead>
                 <tr className="border-b border-zinc-100 dark:border-zinc-800">
-                  <th className="px-6 py-4 text-left font-semibold text-zinc-700 dark:text-zinc-300">
+                  <th scope="col" className="px-6 py-4 text-left font-semibold text-zinc-700 dark:text-zinc-300">
                     Feature
                   </th>
-                  <th className="px-6 py-4 text-center font-semibold text-zinc-700 dark:text-zinc-300">
+                  <th scope="col" className="px-6 py-4 text-center font-semibold text-zinc-700 dark:text-zinc-300">
                     Free
                   </th>
-                  <th className="px-6 py-4 text-center font-semibold text-amber-500">
+                  <th scope="col" className="px-6 py-4 text-center font-semibold text-amber-500">
                     Pro
                   </th>
                 </tr>
@@ -295,27 +335,37 @@ export default function PricingClient() {
                   ["Early access features", false, true],
                 ].map(([feature, free, pro]) => (
                   <tr key={String(feature)} className="transition hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
-                    <td className="px-6 py-4 text-zinc-700 dark:text-zinc-300">
+                    <th scope="row" className="px-6 py-4 text-left font-normal text-zinc-700 dark:text-zinc-300">
                       {feature}
-                    </td>
+                    </th>
                     <td className="px-6 py-4 text-center">
                       {typeof free === "boolean" ? (
-                        free ? (
-                          <Check className="mx-auto h-4 w-4 text-emerald-500" />
-                        ) : (
-                          <X className="mx-auto h-4 w-4 text-zinc-300 dark:text-zinc-600" />
-                        )
+                        <>
+                          <span className="sr-only">
+                            {free ? `Included in Free` : `Not included in Free`}
+                          </span>
+                          {free ? (
+                            <Check aria-hidden="true" className="mx-auto h-4 w-4 text-emerald-500" />
+                          ) : (
+                            <X aria-hidden="true" className="mx-auto h-4 w-4 text-zinc-300 dark:text-zinc-600" />
+                          )}
+                        </>
                       ) : (
                         <span className="text-zinc-500">{free}</span>
                       )}
                     </td>
                     <td className="px-6 py-4 text-center">
                       {typeof pro === "boolean" ? (
-                        pro ? (
-                          <Check className="mx-auto h-4 w-4 text-amber-500" />
-                        ) : (
-                          <X className="mx-auto h-4 w-4 text-zinc-300 dark:text-zinc-600" />
-                        )
+                        <>
+                          <span className="sr-only">
+                            {pro ? `Included in Pro` : `Not included in Pro`}
+                          </span>
+                          {pro ? (
+                            <Check aria-hidden="true" className="mx-auto h-4 w-4 text-amber-500" />
+                          ) : (
+                            <X aria-hidden="true" className="mx-auto h-4 w-4 text-zinc-300 dark:text-zinc-600" />
+                          )}
+                        </>
                       ) : (
                         <span className="font-medium text-amber-500">{pro}</span>
                       )}
@@ -340,6 +390,6 @@ export default function PricingClient() {
           </p>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

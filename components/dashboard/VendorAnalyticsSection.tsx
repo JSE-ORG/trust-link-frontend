@@ -7,22 +7,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getVendorAnalytics, type VendorAnalyticsPoint, type VendorAnalyticsResponse } from "@/lib/api";
+import { SESSION_KEY } from "@/lib/session";
 
+import { normalizeRate } from "./analytics";
 import { VendorAnalyticsHeader } from "./VendorAnalyticsHeader";
 import { VendorAnalyticsMetricsGrid } from "./VendorAnalyticsMetricsGrid";
 import VendorAnalyticsSkeleton from "./VendorAnalyticsSkeleton";
 import { VendorAnalyticsTrendSection } from "./VendorAnalyticsTrendSection";
-
-/**
- * Normalizes a given rate to a percentage value between 0 and 100.
- * Useful when the backend might return either a decimal fraction (0.9) or a percentage (90).
- * @param value - The rate value to normalize.
- * @returns The normalized percentage value.
- */
-function normalizeRate(value: number | undefined): number {
-  if (typeof value !== "number" || Number.isNaN(value)) return 0;
-  return value <= 1 ? value * 100 : value;
-}
 
 /**
  * Extracts and calculates summary metrics from a VendorAnalyticsResponse and its data points.
@@ -72,7 +63,7 @@ export default function VendorAnalyticsSection() {
     let mounted = true;
 
     async function loadAnalytics() {
-      const token = window.localStorage.getItem("wallet.jwt");
+      const token = window.localStorage.getItem(SESSION_KEY);
       if (!token) {
         router.push("/");
         return;
@@ -119,7 +110,7 @@ export default function VendorAnalyticsSection() {
 
   if (error) {
     return (
-      <main className="analytics-page-background min-h-screen p-4 pb-24 sm:p-6">
+      <div className="analytics-page-background min-h-screen p-4 pb-24 sm:p-6">
         <div className="mx-auto flex max-w-6xl flex-col gap-4">
           <Link
             href="/dashboard"
@@ -145,17 +136,17 @@ export default function VendorAnalyticsSection() {
             </button>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="analytics-page-background min-h-screen p-4 pb-24 sm:p-6">
+    <div className="analytics-page-background min-h-screen p-4 pb-24 sm:p-6">
       <div className="mx-auto max-w-6xl space-y-6">
         <VendorAnalyticsHeader periodLabel={periodLabel} generatedAt={generatedAt} />
         <VendorAnalyticsMetricsGrid metrics={metrics} />
         <VendorAnalyticsTrendSection chartData={chartData} isMobile={isMobile} />
       </div>
-    </main>
+    </div>
   );
 }

@@ -17,6 +17,10 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+vi.mock("@/components/tracking/TrackingSection", () => ({
+  default: ({ escrowId }: { escrowId: string }) => <div data-testid="carrier-tracking">{escrowId}</div>,
+}));
+
 vi.mock("@/hooks/useEscrow", () => ({
   useEscrow: vi.fn(),
 }));
@@ -64,7 +68,7 @@ describe("TrackingTimeline", () => {
     expect(skeletons.length).toBeGreaterThan(0);
   });
 
-  it("renders all 5 tracking stages", async () => {
+  it("renders the four escrow milestones separately from carrier tracking", async () => {
     await act(async () => {
       render(
         <TrackingTimeline escrowId="esc_123" initialEscrow={mockEscrow} />
@@ -74,8 +78,20 @@ describe("TrackingTimeline", () => {
     expect(screen.getByText("tracking.orderPlaced")).toBeInTheDocument();
     expect(screen.getByText("tracking.paymentConfirmed")).toBeInTheDocument();
     expect(screen.getByText("tracking.shipped")).toBeInTheDocument();
-    expect(screen.getByText("tracking.outForDelivery")).toBeInTheDocument();
-    expect(screen.getByText("tracking.delivered")).toBeInTheDocument();
+    expect(screen.queryByText("tracking.outForDelivery")).not.toBeInTheDocument();
+    expect(screen.getByTestId("carrier-tracking")).toHaveTextContent("esc_123");
+    expect(screen.getByText("tracking.escrowCompleted")).toBeInTheDocument();
+  });
+
+  it("shows a readable fallback for an invalid update timestamp", async () => {
+    const invalidDateEscrow = { ...mockEscrow, updatedAt: "not-a-date" };
+    await act(async () => {
+      render(
+        <TrackingTimeline escrowId="esc_123" initialEscrow={invalidDateEscrow} />
+      );
+    });
+
+    expect(screen.getByText("Date unavailable")).toBeInTheDocument();
   });
 
   it("highlights current stage for PENDING status", async () => {
@@ -163,7 +179,7 @@ describe("TrackingTimeline", () => {
     });
 
     // Use the translation key as the mock returns the key itself
-    expect(screen.getByText("tracking.delivered")).toBeInTheDocument();
+    expect(screen.getByText("tracking.escrowCompleted")).toBeInTheDocument();
   });
 
   it("makes timeline steps focusable with tabIndex", async () => {
@@ -204,7 +220,7 @@ describe("TrackingTimeline", () => {
     const nonActiveSteps = steps.filter(
       (s) => s.getAttribute("aria-current") !== "step"
     );
-    expect(nonActiveSteps.length).toBe(4);
+    expect(nonActiveSteps.length).toBe(3);
   });
 
   it("shows a user-friendly error state when fetching fails", async () => {
@@ -223,7 +239,62 @@ describe("TrackingTimeline", () => {
     });
 
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByText("We couldn't load tracking status")).toBeInTheDocument();
+    // `t` is mocked as the identity function in this file, so the title renders as its key.
+    expect(screen.getByText("tracking.loadErrorTitle")).toBeInTheDocument();
     expect(screen.getByText("Failed to fetch escrow")).toBeInTheDocument();
+  });
+
+  it("renders stages inside an owning ordered list", async () => {
+    await act(async () => {
+      render(
+        <TrackingTimeline escrowId="esc_123" initialEscrow={mockEscrow} />
+      );
+    });
+
+    const list = screen.getByRole("list");
+    expect(list).toBeInTheDocument();
+    const items = screen.getAllByRole("listitem");
+    expect(items.length).toBe(4);
+    for (const item of items) {
+      expect(list).toContainElement(item);
+    }
+  });
+
+  it("restricts tab focus to the visible slide on mobile viewport", async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("767px"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      await act(async () => {
+        render(
+          <TrackingTimeline escrowId="esc_123" initialEscrow={mockEscrow} />
+        );
+      });
+
+      const items = screen.getAllByRole("listitem");
+      expect(items[0]).toHaveAttribute("tabindex", "0");
+      expect(items[0]).toHaveAttribute("aria-hidden", "false");
+
+      for (let i = 1; i < items.length; i++) {
+        expect(items[i]).toHaveAttribute("tabindex", "-1");
+        expect(items[i]).toHaveAttribute("aria-hidden", "true");
+      }
+
+      const tabs = screen.getAllByRole("tab");
+      expect(tabs.length).toBe(4);
+      expect(tabs[0]).toHaveClass("h-11", "w-11");
+      expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

@@ -84,7 +84,12 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/verify",
-        destination: "/track",
+        destination: "/tracking",
+        permanent: true,
+      },
+      {
+        source: "/track",
+        destination: "/tracking",
         permanent: true,
       },
     ];

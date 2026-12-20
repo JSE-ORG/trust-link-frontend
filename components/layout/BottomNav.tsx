@@ -1,20 +1,20 @@
 "use client";
 
-import { Bell, LayoutDashboard, MapPin, PlusCircle, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactElement } from "react";
 
 import { useNotifications } from "@/components/providers/NotificationProvider";
+import { CORE_NAV, isNavigationActive } from "@/lib/navigation";
 
-const STATIC_NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/create", label: "Create Link", icon: PlusCircle },
-  { href: "/tracking", label: "Track Order", icon: MapPin },
-  { href: "/notifications", label: "Inbox", icon: Bell },
-  { href: "/profile", label: "Profile", icon: User },
-] as const;
-
-export default function BottomNav() {
+/**
+ * Fixed, mobile-only bottom navigation bar (`md:hidden`).
+ *
+ * Highlights the link matching the current route (exact match or a nested
+ * path under it) and overlays an unread-count badge on the notifications
+ * icon, sourced from {@link useNotifications}.
+ */
+export default function BottomNav(): ReactElement {
   const pathname = usePathname();
   const { unreadCount } = useNotifications();
 
@@ -24,8 +24,8 @@ export default function BottomNav() {
       role="navigation"
       aria-label="Mobile navigation"
     >
-      {STATIC_NAV.map(({ href, label, icon: Icon }) => {
-        const isActive = pathname === href || pathname.startsWith(`${href}/`);
+      {CORE_NAV.map(({ href, label, icon: Icon }) => {
+        const isActive = isNavigationActive(pathname, href);
         const isBell = href === "/notifications";
         return (
           <Link

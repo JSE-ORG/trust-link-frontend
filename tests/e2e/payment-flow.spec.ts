@@ -1,15 +1,60 @@
+import type { Page } from "@playwright/test";
+import { Account, Asset, Keypair, Networks, Operation, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { expect,test } from "next/experimental/testmode/playwright";
 
 import { type MockEscrow,setupNetworkMocks, setupNextOnFetch } from "./helpers/mock-api";
 import { mockFreighter } from "./helpers/mock-freighter";
 
 const TEST_ESCROW_ID = "test_escrow_e2e_001";
-const MOCK_PUBLIC_KEY = "GBTEST1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const MOCK_SIGNED_XDR = "AAAAAQAAAA...mock_signed_xdr";
+// Paying runs the whole pipeline (wallet, build, sign, submit, confirm), so the fixtures
+// have to be real: a valid account for the wallet, a valid contract id for the escrow, and
+// a signed transaction the SDK can parse when the app submits it.
+const MOCK_PUBLIC_KEY = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 7)).publicKey();
+const MOCK_CONTRACT_ID = StrKey.encodeContract(Buffer.alloc(32, 3));
+const MOCK_SIGNED_XDR = new TransactionBuilder(new Account(MOCK_PUBLIC_KEY, "0"), {
+  fee: "100",
+  networkPassphrase: Networks.TESTNET,
+})
+  .addOperation(Operation.payment({ destination: MOCK_PUBLIC_KEY, asset: Asset.native(), amount: "1" }))
+  .setTimeout(30)
+  .build()
+  .toXDR();
+const MOCK_TX_HASH = "ab".repeat(32);
+
+/**
+ * Answers the app's Soroban JSON-RPC calls: `sendTransaction` accepts the signed
+ * transaction and `getTransaction` reports it as included. Registered after
+ * `setupNetworkMocks`, so it takes precedence over that helper's catch-all RPC stub.
+ */
+async function mockSorobanRpc(page: Page) {
+  const ledger = { latestLedger: 100, latestLedgerCloseTime: "1700000000" };
+  await page.route(/soroban.*stellar\.org/, async (route) => {
+    const { id, method } = route.request().postDataJSON() as { id: number | string; method: string };
+    const result =
+      method === "sendTransaction"
+        ? { status: "PENDING", hash: MOCK_TX_HASH, ...ledger }
+        : {
+            status: "SUCCESS",
+            ...ledger,
+            oldestLedger: 1,
+            oldestLedgerCloseTime: "1700000000",
+            ledger: 100,
+            createdAt: "1700000000",
+            applicationOrder: 1,
+            feeBump: false,
+            envelopeXdr: MOCK_SIGNED_XDR,
+            // A TransactionResult with txSUCCESS and no operation results, and a v0 meta with no operations.
+            resultXdr: Buffer.alloc(20).toString("base64"),
+            resultMetaXdr: Buffer.alloc(8).toString("base64"),
+          };
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ jsonrpc: "2.0", id, result }) });
+  });
+}
 
 const mockEscrow: MockEscrow = {
   id: TEST_ESCROW_ID,
   vendorId: "vendor_test_1",
+  contractAddress: MOCK_CONTRACT_ID,
   // No buyer yet — the escrow is claimed when the buyer funds it.
   buyerId: undefined,
   amount: 150.0,
@@ -23,6 +68,7 @@ const mockEscrow: MockEscrow = {
 test.describe("Buyer payment flow", () => {
   test.beforeEach(async ({ page, next }) => {
     await setupNetworkMocks(page, next, { escrowId: TEST_ESCROW_ID, mockEscrow });
+    await mockSorobanRpc(page);
 
     // Inject mock Freighter wallet into window before page load
     await mockFreighter(page, MOCK_PUBLIC_KEY, MOCK_SIGNED_XDR);
@@ -50,8 +96,10 @@ test.describe("Buyer payment flow", () => {
       await emailInput.fill("buyer@example.com");
       await expect(emailInput).toHaveValue("buyer@example.com");
       await payBtn.click();
-      // After connecting and signing, the success indicator appears
-      await expect(page.getByText(/Freighter signature completed/i).first()).toBeVisible({ timeout: 5_000 });
+      // After connecting, signing, submitting and confirming, the success message and the
+      // transaction hash appear.
+      await expect(page.getByText(/Payment Confirmed!/i).first()).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByText(MOCK_TX_HASH).first()).toBeVisible();
     }).toPass({ timeout: 20_000 });
   });
 
@@ -72,100 +120,6 @@ test.describe("Buyer payment flow — wallet rejection", () => {
     // Freighter connects fine, but the user presses "Reject" on the signing
     // dialog, so `signTransaction` comes back with an error instead of an XDR.
     await mockFreighter(page, MOCK_PUBLIC_KEY, MOCK_SIGNED_XDR, { rejectSignature: true });
-  });
-
-  test("shows an error toast and no success state when the user rejects the signature", async ({ page }) => {
-    await page.goto(`/pay/${TEST_ESCROW_ID}`);
-
-    const payBtn = page.getByRole("button", { name: /Pay Now/i });
-    // The button stays disabled until the wallet provider finishes initialising,
-    // which also means the payment form has hydrated and won't reset our input.
-    await expect(payBtn).toBeEnabled({ timeout: 15_000 });
-
-    const emailInput = page.getByLabel(/Email address/i);
-    const errorToast = page
-      .locator('[data-sonner-toast][data-type="error"]')
-      .filter({ hasText: /sign|authentication/i });
-
-    // Enter contact details and submit. Retry the whole interaction: a stray
-    // keystroke landing before React finished hydrating the controlled input
-    // would otherwise trip the "provide a contact method" guard instead of
-    // reaching the wallet.
-    await expect(async () => {
-      await emailInput.fill("");
-      await emailInput.pressSequentially("buyer@example.com", { delay: 15 });
-      await expect(emailInput).toHaveValue("buyer@example.com");
-      await payBtn.click();
-      await expect(errorToast.first()).toBeVisible({ timeout: 5_000 });
-    }).toPass({ timeout: 20_000 });
-
-    // The success confirmation must never appear on a rejected signature.
-    await expect(page.getByText(/Freighter signature completed/i)).toHaveCount(0);
-
-    // The button recovers so the buyer can retry.
-    await expect(payBtn).toBeEnabled();
-    await expect(payBtn).toHaveText(/Pay Now/i);
-  });
-});
-
-test.describe("Buyer payment flow — wallet rejection", () => {
-  test.beforeEach(async ({ page, next }) => {
-    await setupNetworkMocks(page, next, { escrowId: TEST_ESCROW_ID, mockEscrow });
-
-    // Freighter connects fine, but the user presses "Reject" on the signing
-    // dialog, so `signTransaction` comes back with an error instead of an XDR.
-    // Inline Freighter mock with rejection — avoids modifying helpers/mock-freighter.ts
-    // so only this spec file is touched per task constraints.
-    const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
-    await page.addInitScript(
-      ({ pubKey, signedTx, networkPassphrase }) => {
-        (window as unknown as Record<string, unknown>).freighter = "mocked";
-        window.addEventListener("message", (e: MessageEvent) => {
-          if (e.source !== window || !e.data) return;
-          if (e.data.source !== "FREIGHTER_EXTERNAL_MSG_REQUEST") return;
-
-          const type = e.data.type as string | undefined;
-          const reqId = e.data.messageId as string | undefined;
-
-          const respond = (data: Record<string, unknown>) => {
-            if (!reqId) return;
-            window.postMessage(
-              {
-                source: "FREIGHTER_EXTERNAL_MSG_RESPONSE",
-                messagedId: reqId,
-                ...data,
-              },
-              window.location.origin,
-            );
-          };
-
-          if (type === "REQUEST_CONNECTION_STATUS") respond({ isConnected: true });
-          if (type === "REQUEST_PUBLIC_KEY") respond({ publicKey: pubKey });
-          if (type === "REQUEST_NETWORK_DETAILS")
-            respond({
-              networkDetails: {
-                network: "TESTNET",
-                networkUrl: "",
-                networkPassphrase,
-              },
-            });
-          if (type === "REQUEST_ALLOWED_STATUS") respond({ isAllowed: true });
-          if (type === "SET_ALLOWED_STATUS") respond({ isAllowed: true });
-          if (type === "REQUEST_ACCESS") respond({ publicKey: pubKey, isAllowed: true });
-          if (type === "SUBMIT_TRANSACTION") {
-            // Shape mirrors a real Freighter rejection: `apiError` is set and
-            // no signed transaction is returned — surfaces as "User declined access".
-            respond({
-              signedTransaction: "",
-              signerAddress: "",
-              apiError: { code: -4, message: "User declined access" },
-            });
-          }
-          if (type === "SUBMIT_TOKEN") respond({ contractId: "", error: "" });
-        });
-      },
-      { pubKey: MOCK_PUBLIC_KEY, signedTx: MOCK_SIGNED_XDR, networkPassphrase: NETWORK_PASSPHRASE },
-    );
   });
 
   test("shows an error toast and no success state when the user rejects the signature", async ({ page }) => {
