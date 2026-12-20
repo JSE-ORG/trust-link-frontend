@@ -1,10 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Navbar from "../Navbar";
 
+const { route } = vi.hoisted(() => ({ route: { pathname: "/dashboard" } }));
 const mockToggleNetwork = vi.fn();
 let mockIsMainnet = true;
+
+vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
 
 vi.mock("@/components/providers/NetworkProvider", () => ({
   useNetwork: () => ({
@@ -14,7 +18,11 @@ vi.mock("@/components/providers/NetworkProvider", () => ({
 }));
 
 vi.mock("@/components/wallet/WalletConnectButton", () => ({
-  default: () => <button type="button">Connect Wallet</button>,
+  default: ({ variant }: { variant?: string }) => (
+    <button type="button" data-testid="wallet-connect-button" data-variant={variant}>
+      Connect Wallet
+    </button>
+  ),
 }));
 
 vi.mock("@/components/ui/ThemeToggle", () => ({
@@ -104,5 +112,57 @@ describe("Navbar", () => {
   it("renders the notification bell in the header actions", () => {
     render(<Navbar />);
     expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+  });
+
+  it("exposes all core destinations alongside the existing controls and wallet button", () => {
+    render(<Navbar />);
+    expect(screen.getByRole("navigation", { name: "Desktop navigation" })).toHaveClass("hidden", "md:flex");
+    for (const [label, href] of [
+      ["Dashboard", "/dashboard"],
+      ["Create Link", "/create"],
+      ["Track Order", "/tracking"],
+      ["Inbox", "/notifications"],
+      ["Profile", "/profile"],
+    ]) {
+      expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
+    }
+
+    const walletBtn = screen.getByTestId("wallet-connect-button");
+    expect(walletBtn).toBeInTheDocument();
+    expect(walletBtn).toHaveAttribute("data-variant", "navbar");
+
+    const header = screen.getByRole("banner");
+    expect(header).toHaveClass("h-14", "sticky");
+  });
+
+  it.each([
+    ["/dashboard/analytics", "Dashboard"],
+    ["/track/order", "Track Order"],
+    ["/settings/profile", "Profile"],
+  ])("marks %s as the current destination", (pathname, label) => {
+    route.pathname = pathname;
+    render(<Navbar />);
+    expect(screen.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
+    expect(screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(1);
+  });
+
+  it("exposes the TrustLink brand as a client-side link to the home page", () => {
+    render(<Navbar />);
+
+    const brand = screen.getByRole("link", { name: "TrustLink home" });
+    expect(brand).toHaveAttribute("href", "/");
+    expect(brand).toHaveTextContent("TrustLink");
+  });
+
+  it("is the first keyboard stop in the header and carries a visible focus ring", async () => {
+    const user = userEvent.setup();
+    render(<Navbar />);
+
+    const brand = screen.getByRole("link", { name: "TrustLink home" });
+    await user.tab();
+
+    expect(brand).toHaveFocus();
+    expect(brand.className).toMatch(/focus-visible:ring-2/);
+    expect(brand.className).toMatch(/focus-visible:ring-blue-500/);
   });
 });

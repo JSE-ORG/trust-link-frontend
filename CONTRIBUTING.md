@@ -400,7 +400,7 @@ Closes #
 
 ## Testing
 
-TrustLink uses **Vitest** for unit/component tests and **Playwright** for end-to-end testing. See the [Test Selection & Fixture Architecture Guide](docs/TEST_SELECTION_AND_FIXTURES.md) for full details on module shims, SSR vs CSR fixtures, and CI job states.
+TrustLink uses **Vitest** for unit/component tests and **Playwright** for end-to-end testing. See the [Test Selection & Fixture Architecture Guide](docs/TEST_SELECTION_AND_FIXTURES.md) for full details on module shims, SSR vs CSR fixtures, and CI job states, and the [Playwright E2E Testing Guide](tests/e2e/README.md) for running and debugging E2E specs.
 
 ```bash
 # Unit + component tests (Vitest + React Testing Library)
@@ -410,10 +410,10 @@ npm run test
 npx vitest run components/providers/SubscriptionProvider.test.tsx
 
 # Watch mode (interactive)
-npx vitest
+npm run test:watch
 
 # Coverage report
-npx vitest run --coverage
+npm run test:coverage
 
 # Type checking
 npm run type-check

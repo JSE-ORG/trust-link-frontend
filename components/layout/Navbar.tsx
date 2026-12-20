@@ -1,10 +1,13 @@
 "use client";
 
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { useNetwork } from "@/components/providers/NetworkProvider";
+import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/ui/CommandPalette";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import WalletConnectButton from "@/components/wallet/WalletConnectButton";
 import { CORE_NAV, isNavigationActive } from "@/lib/navigation";
@@ -22,6 +25,17 @@ import { CORE_NAV, isNavigationActive } from "@/lib/navigation";
 export default function Navbar() {
   const pathname = usePathname();
   const { toggleNetwork, isMainnet } = useNetwork();
+  const [isMac, setIsMac] = useState(false);
+
+  useEffect(() => {
+    setIsMac(/Mac|iPhone|iPad|iPod/i.test(navigator.userAgent));
+  }, []);
+
+  const openCommandPalette = () => {
+    window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
+  };
+
+  const shortcutLabel = isMac ? "⌘K" : "Ctrl+K";
 
   return (
     <header className="sticky top-0 z-50 w-full h-14 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -57,6 +71,15 @@ export default function Navbar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label={`Open search (${shortcutLabel})`}
+            className="hidden sm:flex cursor-pointer items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-zinc-600 transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          >
+            <Search className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+            <kbd className="text-xs font-mono">{shortcutLabel}</kbd>
+          </button>
           <div className="hidden md:flex items-center">
             <WalletConnectButton variant="navbar" />
           </div>

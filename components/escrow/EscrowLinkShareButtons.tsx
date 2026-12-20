@@ -5,6 +5,7 @@ import {
   Download,
   Image as ImageIcon,
   MessageCircle,
+  Send,
   Share2,
   X,
 } from "lucide-react";
@@ -101,10 +102,35 @@ export default function EscrowLinkShareButtons({
       }
     }
 
-    const waUrl = `whatsapp://send?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank");
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
     await track("link_shared", { platform: "whatsapp", method: "whatsapp_app" });
     toast.success("Opening WhatsApp...");
+  };
+
+  const shareTelegram = async () => {
+    await track("link_share_attempt", { platform: "telegram" });
+
+    const tgText = `Pay for your order securely using TrustLink: ${url}`;
+    const shareUrl = new URL(url);
+    shareUrl.searchParams.set("utm_source", "telegram");
+    shareUrl.searchParams.set("utm_medium", "share");
+    const tgUrl = new URL("https://t.me/share/url");
+    tgUrl.searchParams.set("url", shareUrl.toString());
+    tgUrl.searchParams.set("text", tgText);
+
+    window.open(tgUrl.toString(), "_blank");
+    await track("link_shared", { platform: "telegram", method: "telegram_web" });
+    toast.success("Opening Telegram...");
+    const tgUrl = new URL(url);
+    tgUrl.searchParams.set("utm_source", "telegram");
+    tgUrl.searchParams.set("utm_medium", "share");
+    const shareText = `Pay securely via TrustLink escrow: ${title} (${amount})`;
+    const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(
+      tgUrl.toString()
+    )}&text=${encodeURIComponent(shareText)}`;
+    window.open(telegramShareUrl, "_blank", "noopener,noreferrer");
+    await track("link_shared", { platform: "telegram" });
   };
 
   const shareInstagram = async () => {
@@ -131,10 +157,19 @@ export default function EscrowLinkShareButtons({
     const xUrl = new URL(url);
     xUrl.searchParams.set("utm_source", "twitter");
     xUrl.searchParams.set("utm_medium", "share");
-    const text = `Pay securely via TrustLink escrow: ${title} (${amount}) ${xUrl}`;
-    if (!(await copySocialText(text, "twitter"))) return;
+    const text = `Pay securely via TrustLink escrow: ${title} (${amount})`;
+    const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+      text
+    )}&url=${encodeURIComponent(xUrl.toString())}`;
+    const popup = window.open(intentUrl, "_blank", "noopener,noreferrer");
+    if (popup) {
+      await track("link_shared", { platform: "twitter", method: "intent" });
+      return;
+    }
+    const fallbackText = `${text} ${xUrl}`;
+    if (!(await copySocialText(fallbackText, "twitter"))) return;
     await track("link_copied", { platform: "twitter" });
-    toast.success("Tweet text copied!");
+    toast.success("Popup blocked — tweet text copied!");
   };
 
   const downloadQR = async () => {
@@ -197,6 +232,16 @@ export default function EscrowLinkShareButtons({
         <Button
           variant="outline"
           size="icon"
+          onClick={shareTelegram}
+          aria-label="Share on Telegram"
+          title="Share on Telegram"
+          className="hover:bg-sky-50 dark:hover:bg-sky-950"
+        >
+          <Send className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
           onClick={shareInstagram}
           aria-label="Share on Instagram"
           title="Share on Instagram"
@@ -208,8 +253,8 @@ export default function EscrowLinkShareButtons({
           variant="outline"
           size="icon"
           onClick={copyTwitter}
-          aria-label="Copy for Twitter/X"
-          title="Copy for Twitter/X"
+          aria-label="Share on X / Twitter"
+          title="Share on X / Twitter"
         >
           <X className="h-4 w-4" />
         </Button>

@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { ESCROW_LIMITS, EscrowCreateSchema } from "../escrow";
+import i18n from "@/lib/i18n";
+
+import { ESCROW_LIMITS, EscrowCreateSchema, shippingOptions } from "../escrow";
 
 describe("EscrowCreateSchema", () => {
   describe("itemName", () => {
@@ -224,5 +226,117 @@ describe("EscrowCreateSchema", () => {
         expect(result.error.issues[0].message).toBe("Select a valid shipping window.");
       }
     });
+  });
+});
+
+describe("EscrowCreateSchema — localised messages", () => {
+  const validPayload = {
+    itemName: "Awesome Widget",
+    priceUSDC: "123.45",
+    description: "A sturdier build of the classic widget.",
+    shippingWindow: shippingOptions[1],
+  };
+
+  type ParseResult = ReturnType<typeof EscrowCreateSchema.safeParse>;
+
+  function messages(result: ParseResult): string[] {
+    if (result.success) {
+      throw new Error("Expected the payload to be rejected.");
+    }
+    return result.error.issues.map((issue) => issue.message);
+  }
+
+  function firstMessage(result: ParseResult): string {
+    return messages(result)[0];
+  }
+
+  function parse(overrides: Partial<Record<keyof typeof validPayload, string>> = {}): ParseResult {
+    return EscrowCreateSchema.safeParse({ ...validPayload, ...overrides });
+  }
+
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  it("returns English messages by default", () => {
+    expect(firstMessage(parse({ itemName: " " }))).toBe(
+      "Item name is required."
+    );
+  });
+
+  it("never leaks a raw translation key", () => {
+    const keys = [
+      { itemName: " " },
+      { itemName: "w".repeat(ESCROW_LIMITS.itemNameMaxLength + 1) },
+      { priceUSDC: "" },
+      { priceUSDC: "abc" },
+      { priceUSDC: "0.0000001" },
+      { priceUSDC: "9999999" },
+      { description: " " },
+      { description: "d".repeat(ESCROW_LIMITS.descriptionMaxLength + 1) },
+      { shippingWindow: "whenever" },
+    ];
+
+    for (const override of keys) {
+      for (const message of messages(parse(override))) {
+        expect(message).not.toMatch(/escrow\.errors/);
+        expect(message).not.toBe("");
+      }
+    }
+  });
+
+  it("resolves messages at parse time, not when the schema is built", async () => {
+    await i18n.changeLanguage("fr");
+
+    expect(firstMessage(parse({ itemName: " " }))).toBe(
+      "Le nom de l'article est requis."
+    );
+    expect(firstMessage(parse({ priceUSDC: "" }))).toBe("Le prix est requis.");
+    expect(firstMessage(parse({ description: " " }))).toBe(
+      "La description est requise."
+    );
+    expect(firstMessage(parse({ shippingWindow: "whenever" }))).toBe(
+      "Sélectionnez un délai de livraison valide."
+    );
+  });
+
+  it("translates the length and range messages", async () => {
+    await i18n.changeLanguage("fr");
+
+    expect(
+      firstMessage(
+        parse({ itemName: "w".repeat(ESCROW_LIMITS.itemNameMaxLength + 1) })
+      )
+    ).toContain("caractères");
+    expect(firstMessage(parse({ priceUSDC: "9999999" }))).toContain("USDC");
+    expect(
+      firstMessage(
+        parse({ description: "d".repeat(ESCROW_LIMITS.descriptionMaxLength + 1) })
+      )
+    ).toContain("caractères");
+  });
+
+  it("interpolates the configured limits into the message", () => {
+    expect(
+      firstMessage(
+        parse({ itemName: "w".repeat(ESCROW_LIMITS.itemNameMaxLength + 1) })
+      )
+    ).toContain(String(ESCROW_LIMITS.itemNameMaxLength));
+    expect(
+      firstMessage(
+        parse({ description: "d".repeat(ESCROW_LIMITS.descriptionMaxLength + 1) })
+      )
+    ).toContain(String(ESCROW_LIMITS.descriptionMaxLength));
+    expect(firstMessage(parse({ priceUSDC: "9999999" }))).toContain(
+      String(ESCROW_LIMITS.priceMaxUSDC)
+    );
+  });
+
+  it("falls back to English for unknown locales", async () => {
+    await i18n.changeLanguage("de");
+
+    expect(firstMessage(parse({ itemName: " " }))).toBe(
+      "Item name is required."
+    );
   });
 });
