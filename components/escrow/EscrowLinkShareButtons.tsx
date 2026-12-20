@@ -109,6 +109,19 @@ export default function EscrowLinkShareButtons({
   };
 
   const shareTelegram = async () => {
+    await track("link_share_attempt", { platform: "telegram" });
+
+    const tgText = `Pay for your order securely using TrustLink: ${url}`;
+    const shareUrl = new URL(url);
+    shareUrl.searchParams.set("utm_source", "telegram");
+    shareUrl.searchParams.set("utm_medium", "share");
+    const tgUrl = new URL("https://t.me/share/url");
+    tgUrl.searchParams.set("url", shareUrl.toString());
+    tgUrl.searchParams.set("text", tgText);
+
+    window.open(tgUrl.toString(), "_blank");
+    await track("link_shared", { platform: "telegram", method: "telegram_web" });
+    toast.success("Opening Telegram...");
     const tgUrl = new URL(url);
     tgUrl.searchParams.set("utm_source", "telegram");
     tgUrl.searchParams.set("utm_medium", "share");

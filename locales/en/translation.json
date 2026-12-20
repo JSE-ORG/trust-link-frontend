@@ -197,7 +197,10 @@
     "emailReceipt": "Email address for receipt",
     "payNow": "Pay Now",
     "waitingForFreighter": "Waiting for Freighter...",
-    "expiredCountdown": "Expired"
+    "expiredCountdown": "Expired",
+    "fiatPreviewLabel": "Approximate total",
+    "previewCurrency": "Preview currency",
+    "fiatPreviewDisclaimer": "Fiat amounts are approximate. On-chain settlement is in USDC."
   },
   "tracking": {
     "title": "Track Your Order",
