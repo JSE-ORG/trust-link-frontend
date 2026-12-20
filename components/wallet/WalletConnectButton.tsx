@@ -36,6 +36,9 @@ export default function WalletConnectButton({
   } = useWallet();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<"first" | "last" | null>(null);
   const networkContext = useContext(NetworkContext);
 
   const isNavbar = variant === "navbar";
@@ -66,15 +69,94 @@ export default function WalletConnectButton({
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return;
+
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        event.preventDefault();
         setIsOpen(false);
+        triggerRef.current?.focus();
       }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !pendingFocusRef.current) return;
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []
+    );
+    if (items.length > 0) {
+      const target =
+        pendingFocusRef.current === "last" ? items[items.length - 1] : items[0];
+      target.focus();
+    }
+    pendingFocusRef.current = null;
+  }, [isOpen]);
+
+  const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      pendingFocusRef.current = "first";
+      setIsOpen(true);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      pendingFocusRef.current = "last";
+      setIsOpen(true);
+    } else if ((event.key === "Enter" || event.key === " ") && !isOpen) {
+      pendingFocusRef.current = "first";
+    }
+  };
+
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []
+    );
+    if (items.length === 0) return;
+
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+
+    switch (event.key) {
+      case "ArrowDown": {
+        event.preventDefault();
+        const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % items.length : 0;
+        items[nextIndex].focus();
+        break;
+      }
+      case "ArrowUp": {
+        event.preventDefault();
+        const prevIndex =
+          currentIndex >= 0
+            ? (currentIndex - 1 + items.length) % items.length
+            : items.length - 1;
+        items[prevIndex].focus();
+        break;
+      }
+      case "Home": {
+        event.preventDefault();
+        items[0].focus();
+        break;
+      }
+      case "End": {
+        event.preventDefault();
+        items[items.length - 1].focus();
+        break;
+      }
+      case "Escape": {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+        break;
+      }
+      case "Tab": {
+        setIsOpen(false);
+        break;
+      }
+    }
+  };
 
   if (!walletReady) {
     return (
@@ -134,8 +216,10 @@ export default function WalletConnectButton({
   return (
     <div className={`relative inline-flex ${className}`} ref={dropdownRef}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((current) => !current)}
+        onKeyDown={handleTriggerKeyDown}
         className={
           isNavbar
             ? "inline-flex h-8 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-900 shadow-sm transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
@@ -154,7 +238,10 @@ export default function WalletConnectButton({
 
       {isOpen && (
         <div
+          ref={menuRef}
           role="menu"
+          aria-orientation="vertical"
+          onKeyDown={handleMenuKeyDown}
           className="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-950 z-50"
         >
           <div className="space-y-1 p-3">
@@ -171,6 +258,7 @@ export default function WalletConnectButton({
             <button
               type="button"
               role="menuitem"
+              tabIndex={-1}
               onClick={handleCopyAddress}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-zinc-700 transition hover:bg-zinc-100 focus:bg-zinc-100 focus:outline-none dark:text-zinc-300 dark:hover:bg-zinc-900 dark:focus:bg-zinc-900 cursor-pointer"
             >
@@ -180,6 +268,7 @@ export default function WalletConnectButton({
             {publicKey ? (
               <a
                 role="menuitem"
+                tabIndex={-1}
                 href={explorerUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -193,6 +282,7 @@ export default function WalletConnectButton({
             <button
               type="button"
               role="menuitem"
+              tabIndex={-1}
               onClick={() => {
                 disconnect();
                 setIsOpen(false);

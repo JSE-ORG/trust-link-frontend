@@ -13,6 +13,7 @@ import { getStellarExpertTxUrl } from "@/lib/explorer";
 import { generateReceiptPDF } from "@/lib/pdf";
 import { buildContractInvocation, parseContractError } from "@/lib/stellar/contract";
 import { signTransaction } from "@/lib/stellar/freighter";
+import { validateBuyerContact } from "@/lib/validations/payment";
 import { EscrowStatusConst } from "@/types";
 import { formatUSDC } from "@/utils/currency";
 
@@ -187,8 +188,12 @@ export default function PaymentForm({
     }
 
     if (sendReceipt) {
-      if (!buyerEmail.trim() || !validateEmail(buyerEmail)) {
-        setEmailError("Enter a valid email address.");
+      const contactErrors = validateBuyerContact({
+        email: buyerEmail,
+        emailReceipt: true,
+      });
+      if (contactErrors.email) {
+        setEmailError(contactErrors.email);
         return;
       }
     }

@@ -221,6 +221,13 @@ export default function TrackingTimeline({
                       : "text-[var(--success)]"
                   }`}
                 >
+                  <span className="sr-only">
+                    {status === "completed"
+                      ? "Completed: "
+                      : status === "current"
+                      ? "Current step: "
+                      : "Upcoming: "}
+                  </span>
                   {stage.label}
                   {status === "current" && (
                     <span className="ml-2 text-[11px] font-medium tracking-[0.06em] uppercase text-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_12%,transparent)] border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] rounded px-[6px] py-[1px] align-middle">

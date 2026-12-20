@@ -14,6 +14,13 @@ type ProfileValues = LocalVendorProfile;
 
 type ProfileErrors = Partial<Record<keyof ProfileValues, string>>;
 
+function normalizeWebsiteUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 function describeStorageError(err: unknown): string {
   const name = err instanceof Error || err instanceof DOMException ? err.name : "";
   if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") {
@@ -56,9 +63,16 @@ export default function ProfileSettingsClient() {
       errs.email = "Enter a valid email address.";
     }
     if (v.website.trim()) {
+      const normalized = normalizeWebsiteUrl(v.website);
       try {
-        const url = new URL(v.website);
-        if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid protocol");
+        const url = new URL(normalized);
+        if (
+          !["http:", "https:"].includes(url.protocol) ||
+          !url.hostname ||
+          (url.hostname !== "localhost" && !url.hostname.includes("."))
+        ) {
+          throw new Error("Invalid protocol or hostname");
+        }
       } catch {
         errs.website = "Enter a valid http or https website URL.";
       }
@@ -89,8 +103,13 @@ export default function ProfileSettingsClient() {
     setSubmissionError(null);
     setIsSaving(true);
     setSaved(false);
+    const normalizedValues: ProfileValues = {
+      ...values,
+      website: normalizeWebsiteUrl(values.website),
+    };
+    setValues(normalizedValues);
     try {
-      saveLocalProfile(values);
+      saveLocalProfile(normalizedValues);
       setSaveError(null);
       setSaved(true);
     } catch (err) {

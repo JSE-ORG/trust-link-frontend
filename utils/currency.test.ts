@@ -1,6 +1,6 @@
-import { describe, expect,it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { formatUSDC } from "./currency";
+import { formatCurrency, formatUSDC } from "./currency";
 
 describe("formatUSDC", () => {
   it("formats a whole number with two decimal places", () => {
@@ -45,5 +45,21 @@ describe("formatUSDC", () => {
 
   it("formats very large numbers with thousand separators", () => {
     expect(formatUSDC(1000000)).toBe("1,000,000.00 USDC");
+  });
+});
+
+describe("formatCurrency", () => {
+  it.each([0, 100, -100, 1234.567, "42.5", null, undefined, "invalid"])(
+    "matches formatUSDC for USDC input %p",
+    (input) => {
+      expect(formatCurrency(input, "USDC")).toBe(formatUSDC(input));
+    }
+  );
+
+  it("formats fiat currencies with their prefix symbol", () => {
+    expect(formatCurrency(100, "USD")).toBe("$100.00");
+    expect(formatCurrency(100, "EUR")).toBe("€92.00");
+    expect(formatCurrency(100, "GBP")).toBe("£78.00");
+    expect(formatCurrency(100, "NGN")).toBe("₦150,000.00");
   });
 });
