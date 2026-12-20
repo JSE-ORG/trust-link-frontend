@@ -9,7 +9,6 @@ import { useTranslation } from "react-i18next";
 import CurrencyDropdown from "@/components/dashboard/CurrencyDropdown";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import ErrorBoundary from "@/components/layout/ErrorBoundary";
-import NotificationBell from "@/components/notifications/NotificationBell";
 import UpgradeCTA from "@/components/subscription/UpgradeCTA";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SESSION_KEY } from "@/lib/session";
@@ -53,7 +52,7 @@ export default function DashboardClient() {
     <div className="min-h-screen bg-zinc-50 p-6 dark:bg-black"><div className="mx-auto max-w-4xl">
       {showUpgradeBanner ? <UpgradeBanner onDismiss={() => setShowUpgradeBanner(false)} /> : null}
       <UpgradeCTA />
-      <div className="mb-6 flex items-center justify-between"><div className="flex items-center gap-3"><h1 className="text-3xl font-semibold text-zinc-950 dark:text-white">{t("dashboard.title")}</h1><Link href="/dashboard/analytics" className="hidden items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-medium sm:inline-flex"><BarChart3 className="h-4 w-4" />{t("dashboard.analytics")}</Link></div><div className="flex items-center gap-4"><CurrencyDropdown /><NotificationBell /></div></div>
+      <div className="mb-6 flex items-center justify-between"><div className="flex items-center gap-3"><h1 className="text-3xl font-semibold text-zinc-950 dark:text-white">{t("dashboard.title")}</h1><Link href="/dashboard/analytics" className="hidden items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-medium sm:inline-flex"><BarChart3 className="h-4 w-4" />{t("dashboard.analytics")}</Link></div><div className="flex items-center gap-4"><CurrencyDropdown /></div></div>
       <ErrorBoundary><DashboardSection /></ErrorBoundary>
     </div></div>
   );
