@@ -25,8 +25,8 @@ describe("explorer utility", () => {
       expect(url).toBe("https://stellar.expert/explorer/public/contract/CA123");
     });
 
-    it("returns public contract url when network is public", () => {
-      const url = getStellarExpertUrl("CA123", "public");
+    it("returns public contract url when network is public (case-insensitive)", () => {
+      const url = getStellarExpertUrl("CA123", "PUBLIC");
       expect(url).toBe("https://stellar.expert/explorer/public/contract/CA123");
     });
   });

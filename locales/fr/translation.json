@@ -59,6 +59,10 @@
     "view": "Voir",
     "cancel": "Annuler",
     "markShipped": "Marquer comme expédié",
+    "escrowId": "ID du séquestre",
+    "copyEscrowId": "Copier l'ID du séquestre",
+    "escrowIdCopied": "ID du séquestre copié dans le presse-papiers",
+    "escrowIdCopyError": "Impossible de copier l'ID du séquestre.",
     "cancelEscrowSuccess": "Séquestre annulé avec succès",
     "cancelEscrowError": "Échec de l'annulation du séquestre.",
     "loadEscrowsError": "Échec du chargement des séquestres du vendeur.",
@@ -74,9 +78,6 @@
     "cancelEscrowTitle": "Annuler le séquestre",
     "cancelEscrowDescription": "Voulez-vous vraiment annuler ce séquestre pour \"{{item}}\" ? Cette action est irréversible.",
     "keepEscrow": "Conserver le séquestre",
-    "shipment": { "title": "Marquer l'expédition comme envoyée", "description": "Ajoutez les informations de suivi pour {{vendorName}} afin de mettre à jour le séquestre.", "closeModal": "Fermer la fenêtre", "trackingId": "ID de suivi", "trackingIdPlaceholder": "Saisissez l'ID de suivi", "trackingIdHint": "Obligatoire, 64 caractères maximum.", "trackingIdRequired": "L'ID de suivi est obligatoire.", "trackingIdTooLong": "L'ID de suivi doit contenir au maximum 64 caractères.", "carrier": "Transporteur logistique", "terminalAfrica": "Terminal Africa", "gigl": "GIGL", "otherCarrier": "Autre", "submit": "Envoyer", "submitting": "Envoi...", "submitError": "Échec de l'envoi des informations de suivi." , "customCarrier": "Nom du transporteur", "customCarrierPlaceholder": "Ex. : DHL, FedEx, coursier local", "customCarrierRequired": "Saisissez le nom du transporteur."},
-    "pdfExport": { "noTransactions": "Aucune transaction à exporter", "success": "PDF exporté avec succès", "error": "Échec de l'exportation du PDF", "title": "Exporter l'historique des transactions en PDF", "exporting": "Exportation...", "button": "Exporter le PDF" },
-    "currency": { "select": "Sélectionner la devise", "info": "Les valeurs sont approximatives et basées sur les taux de change actuels. Les séquestres sont tarifés en USDC." },
     "shipment": {
       "title": "Marquer l'expédition comme envoyée",
       "description": "Ajoutez les informations de suivi pour {{vendorName}} afin de mettre à jour le séquestre.",
@@ -307,6 +308,21 @@
       "descriptionRequired": "La description est requise.",
       "descriptionTooLong": "La description doit contenir au maximum {{max}} caractères.",
       "shippingWindowInvalid": "Sélectionnez un délai de livraison valide."
+    },
+    "share": {
+      "title": "Lien d'entiercement généré !",
+      "description": "Partagez ce lien avec votre acheteur afin qu'il puisse payer en toute sécurité.",
+      "linkCopied": "Lien copié !",
+      "copyFailed": "Échec de la copie",
+      "shareButton": "Partager",
+      "copyLink": "Copier le lien",
+      "copied": "Copié !",
+      "copyAriaLabel": "Copier le lien dans le presse-papiers",
+      "copiedAriaLabel": "Lien copié dans le presse-papiers",
+      "whatsapp": "WhatsApp",
+      "nativeTitle": "Paiement TrustLink",
+      "nativeText": "Payez votre commande en toute sécurité via TrustLink",
+      "whatsappMessage": "Payez votre commande en toute sécurité via TrustLink : {{url}}"
     }
   },
   "pricing": {
@@ -324,6 +340,36 @@
       "checking": "Vérification...",
       "connectionRestored": "Connexion rétablie. Vous êtes de nouveau en ligne.",
       "stillOffline": "Toujours hors ligne. Veuillez vérifier votre connexion réseau."
+    }
+  },
+  "common": {
+    "dismiss": "Fermer"
+  },
+  "subscription": {
+    "loadingFeature": "Chargement de {{feature}}",
+    "proFeatureTitle": "{{feature}} est une fonctionnalité Pro",
+    "proFeatureDescription": "Passez à Pro pour débloquer cette fonctionnalité et toutes les autres fonctionnalités Pro.",
+    "upgradeToPro": "Passer à Pro"
+  },
+  "dispute": {
+    "errors": {
+      "nameRequired": "Le nom est requis",
+      "nameTooLong": "Le nom est trop long",
+      "emailRequired": "L'e-mail est requis",
+      "emailInvalid": "L'e-mail est invalide",
+      "emailTooLong": "L'e-mail est trop long",
+      "orderNumberRequired": "Le numéro de commande est requis",
+      "orderNumberTooLong": "Le numéro de commande est trop long",
+      "reasonRequired": "Le motif est requis",
+      "reasonTooLong": "Le motif est trop long",
+      "descriptionRequired": "La description est requise",
+      "descriptionTooShort": "La description doit contenir au moins 20 caractères",
+      "descriptionTooLong": "La description est trop longue",
+      "filesRequired": "Veuillez téléverser au moins un fichier comme preuve",
+      "filesTooMany": "Vous pouvez téléverser un maximum de {{maxFiles}} fichiers",
+      "fileTooLarge": "Chaque fichier doit faire 10 Mo ou moins.",
+      "fileType": "Veuillez téléverser une image (JPG, PNG, WebP) ou un PDF.",
+      "agreeToTerms": "Vous devez accepter les conditions"
     }
   }
 }

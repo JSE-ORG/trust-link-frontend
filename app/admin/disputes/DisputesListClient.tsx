@@ -227,6 +227,31 @@ export function DisputesListClient() {
     toast.success("Dispute logs exported successfully.");
   };
 
+  const handleExportJson = () => {
+    if (sortedDisputes.length === 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = sortedDisputes.map((dispute) => ({
+      id: dispute.id ?? "",
+      escrowId: dispute.escrowId ?? dispute.escrow?.id ?? "",
+      status: dispute.status ?? "",
+      reason: dispute.reason ?? "",
+      timestamp: dispute.createdAt ?? "",
+    }));
+    const blob = new Blob([JSON.stringify(rows, null, 2)], {
+      type: "application/json;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `trustlink-disputes-${today}.json`;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Dispute logs exported successfully.");
+  };
+
   return (
     <section 
       className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
@@ -251,6 +276,18 @@ export function DisputesListClient() {
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>Export Disputes</span>
+          </button>
+          <button
+            type="button"
+            id="export-disputes-json-button"
+            data-testid="export-disputes-json-button"
+            aria-label="Export JSON"
+            onClick={handleExportJson}
+            disabled={isLoading || sortedDisputes.length === 0}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-300"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Export JSON</span>
           </button>
           <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
             Sort by

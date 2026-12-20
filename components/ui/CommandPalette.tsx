@@ -23,6 +23,9 @@ export type Command = {
   icon: React.ReactNode;
 };
 
+/** Window event used by external triggers (e.g. the navbar search button) to open the palette. */
+export const COMMAND_PALETTE_OPEN_EVENT = "trustlink:command-palette-open";
+
 export const COMMANDS: Command[] = [
   {
     label: "Dashboard",
@@ -99,6 +102,17 @@ export default function CommandPalette() {
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // Open the palette when an external trigger (navbar search button) fires.
+  useEffect(() => {
+    const handleOpen = () => {
+      setSearch("");
+      setActiveIndex(0);
+      setIsOpen(true);
+    };
+    window.addEventListener(COMMAND_PALETTE_OPEN_EVENT, handleOpen);
+    return () => window.removeEventListener(COMMAND_PALETTE_OPEN_EVENT, handleOpen);
   }, []);
 
   const filteredCommands = filterCommands(search);
