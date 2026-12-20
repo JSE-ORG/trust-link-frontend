@@ -81,8 +81,11 @@ describe("TrackingTimeline Accessibility and Functional Logic", () => {
     // IN_TRANSIT, etc. should be upcoming (neither)
 
     expect(allStages[0]).not.toHaveAttribute("aria-current");
+    expect(allStages[0]).toHaveTextContent(/Completed:/);
     expect(allStages[1]).toHaveAttribute("aria-current", "step");
+    expect(allStages[1]).toHaveTextContent(/Current step:/);
     expect(allStages[2]).not.toHaveAttribute("aria-current");
+    expect(allStages[2]).toHaveTextContent(/Upcoming:/);
     
     const checkmarks = screen.getAllByTestId("checkmark-icon");
     expect(checkmarks).toHaveLength(1);

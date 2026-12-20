@@ -59,6 +59,10 @@
     "view": "View",
     "cancel": "Cancel",
     "markShipped": "Mark Shipped",
+    "escrowId": "Escrow ID",
+    "copyEscrowId": "Copy escrow ID",
+    "escrowIdCopied": "Escrow ID don enter clipboard",
+    "escrowIdCopyError": "We no fit copy escrow ID.",
     "cancelEscrowSuccess": "Escrow cancel successfully",
     "cancelEscrowError": "Escrow no cancel.",
     "loadEscrowsError": "Vendor escrows no load.",
@@ -74,9 +78,6 @@
     "cancelEscrowTitle": "Cancel Escrow",
     "cancelEscrowDescription": "You sure say you wan cancel this escrow for \"{{item}}\"? You no fit undo am.",
     "keepEscrow": "Keep Escrow",
-    "shipment": { "title": "Mark shipment as shipped", "description": "Add tracking details for {{vendorName}} make escrow update.", "closeModal": "Close modal", "trackingId": "Tracking ID", "trackingIdPlaceholder": "Enter tracking ID", "trackingIdHint": "Required, max 64 characters.", "trackingIdRequired": "Tracking ID dey required.", "trackingIdTooLong": "Tracking ID no fit pass 64 characters.", "carrier": "Logistics carrier", "terminalAfrica": "Terminal Africa", "gigl": "GIGL", "otherCarrier": "Other", "submit": "Submit", "submitting": "Submitting...", "submitError": "Tracking details no submit." , "customCarrier": "Carrier name", "customCarrierPlaceholder": "e.g., DHL, FedEx, Local Courier", "customCarrierRequired": "Abeg enter carrier name."},
-    "pdfExport": { "noTransactions": "No transactions to export", "success": "PDF don export", "error": "PDF export no work", "title": "Export transaction history as PDF", "exporting": "Exporting...", "button": "Export PDF" },
-    "currency": { "select": "Select currency", "info": "Values na estimate based on current exchange rates. Escrows dey priced in USDC." },
     "shipment": {
       "title": "Mark shipment as shipped",
       "description": "Add tracking details for {{vendorName}} make escrow update.",
@@ -310,6 +311,21 @@
       "descriptionRequired": "E need the description.",
       "descriptionTooLong": "Description no suppose pass {{max}} character.",
       "shippingWindowInvalid": "Choose the correct shipping window."
+    },
+    "share": {
+      "title": "Escrow Link Don Ready!",
+      "description": "Share dis link with your buyer make dem fit pay safely.",
+      "linkCopied": "Link don copy!",
+      "copyFailed": "E no fit copy",
+      "shareButton": "Share",
+      "copyLink": "Copy Link",
+      "copied": "Don Copy!",
+      "copyAriaLabel": "Copy link go clipboard",
+      "copiedAriaLabel": "Link don copy go clipboard",
+      "whatsapp": "WhatsApp",
+      "nativeTitle": "TrustLink Payment",
+      "nativeText": "Pay for your order safely with TrustLink",
+      "whatsappMessage": "Pay for your order safely with TrustLink: {{url}}"
     }
   },
   "pricing": {
@@ -327,6 +343,36 @@
       "checking": "De check...",
       "connectionRestored": "Connection don return. You dey back online.",
       "stillOffline": "You still dey offline. Abeg check your internet connection."
+    }
+  },
+  "common": {
+    "dismiss": "Close am"
+  },
+  "subscription": {
+    "loadingFeature": "Dey load {{feature}}",
+    "proFeatureTitle": "{{feature}} na Pro feature",
+    "proFeatureDescription": "Upgrade to Pro make you unlock dis one and all other Pro features.",
+    "upgradeToPro": "Upgrade to Pro"
+  },
+  "dispute": {
+    "errors": {
+      "nameRequired": "Name dey required",
+      "nameTooLong": "Name too long",
+      "emailRequired": "Email dey required",
+      "emailInvalid": "Email no valid",
+      "emailTooLong": "Email too long",
+      "orderNumberRequired": "Order number dey required",
+      "orderNumberTooLong": "Order number too long",
+      "reasonRequired": "Reason dey required",
+      "reasonTooLong": "Reason too long",
+      "descriptionRequired": "Description dey required",
+      "descriptionTooShort": "Description suppose get at least 20 characters",
+      "descriptionTooLong": "Description too long",
+      "filesRequired": "Abeg upload at least one file as evidence",
+      "filesTooMany": "You fit upload maximum of {{maxFiles}} files",
+      "fileTooLarge": "Each file suppose be 10 MB or smaller.",
+      "fileType": "Abeg upload image (JPG, PNG, WebP) or PDF.",
+      "agreeToTerms": "You must agree to di terms"
     }
   }
 }

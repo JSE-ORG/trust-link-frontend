@@ -430,7 +430,10 @@ npm run test
 npx vitest run components/providers/SubscriptionProvider.test.tsx
 
 # Unit tests in interactive watch mode
-npx vitest
+npm run test:watch
+
+# Unit tests with coverage report
+npm run test:coverage
 
 # Type checking
 npm run type-check

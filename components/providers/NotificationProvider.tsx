@@ -17,6 +17,10 @@ import {
   getReadIds,
   saveReadIds,
 } from "@/lib/notifications";
+import {
+  isNotificationSoundEnabled,
+  playNotificationChime,
+} from "@/lib/notificationSound";
 import { SESSION_EXPIRED_EVENT, SESSION_KEY } from "@/lib/session";
 import type { AppNotification } from "@/types";
 
@@ -224,6 +228,22 @@ export function NotificationProvider({
   }));
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const prevUnreadCountRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!hasLoaded) {
+      prevUnreadCountRef.current = null;
+      return;
+    }
+    if (
+      prevUnreadCountRef.current !== null &&
+      unreadCount > prevUnreadCountRef.current &&
+      isNotificationSoundEnabled()
+    ) {
+      playNotificationChime();
+    }
+    prevUnreadCountRef.current = unreadCount;
+  }, [hasLoaded, unreadCount]);
 
   const markAsRead = useCallback(
     (id: string) => {

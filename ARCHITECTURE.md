@@ -351,3 +351,4 @@ Desired Consolidation (Backlog Issue #106):
 
 - [Soroban Contract Integration](docs/SOROBAN_CONTRACT_INTEGRATION.md): how the frontend builds, signs, submits and confirms contract transactions, including confirmation polling, timeouts and known gaps.
 - [Payment Mock Flags & Production Funding Boundaries](docs/PAYMENT_BOUNDARIES.md): what mock flags change and what counts as real settlement.
+- [Notification Subsystem Architecture](docs/notifications-architecture.md): how client-side escrow polling, event derivation, and `localStorage` read-state reconciliation work.

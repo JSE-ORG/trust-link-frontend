@@ -1,80 +1,89 @@
-import type { DisputeFormValues } from "./dispute";
+import type { DisputeFormValues, DisputeTranslator } from "./dispute";
 import {
-  DISPUTE_ERRORS,
   DISPUTE_FIELD_LIMITS,
   EMAIL_REGEX,
+  getDisputeError,
   getDisputeFileError,
   MAX_DISPUTE_FILES,
 } from "./dispute";
 
 type ErrorRecord = Partial<Record<keyof DisputeFormValues, string>>;
 
-export function validateStep1Data(formData: DisputeFormValues): ErrorRecord {
+export function validateStep1Data(
+  formData: DisputeFormValues,
+  t?: DisputeTranslator
+): ErrorRecord {
   const newErrors: ErrorRecord = {};
 
   const name = formData.name?.trim() ?? "";
   if (!name) {
-    newErrors.name = DISPUTE_ERRORS.nameRequired;
+    newErrors.name = getDisputeError("nameRequired", t);
   } else if (name.length > DISPUTE_FIELD_LIMITS.name) {
-    newErrors.name = DISPUTE_ERRORS.nameTooLong;
+    newErrors.name = getDisputeError("nameTooLong", t);
   }
 
   const email = formData.email?.trim() ?? "";
   if (!email) {
-    newErrors.email = DISPUTE_ERRORS.emailRequired;
+    newErrors.email = getDisputeError("emailRequired", t);
   } else if (email.length > DISPUTE_FIELD_LIMITS.email) {
-    newErrors.email = DISPUTE_ERRORS.emailTooLong;
+    newErrors.email = getDisputeError("emailTooLong", t);
   } else if (!EMAIL_REGEX.test(email)) {
-    newErrors.email = DISPUTE_ERRORS.emailInvalid;
+    newErrors.email = getDisputeError("emailInvalid", t);
   }
 
   const orderNumber = formData.orderNumber?.trim() ?? "";
   if (!orderNumber) {
-    newErrors.orderNumber = DISPUTE_ERRORS.orderNumberRequired;
+    newErrors.orderNumber = getDisputeError("orderNumberRequired", t);
   } else if (orderNumber.length > DISPUTE_FIELD_LIMITS.orderNumber) {
-    newErrors.orderNumber = DISPUTE_ERRORS.orderNumberTooLong;
+    newErrors.orderNumber = getDisputeError("orderNumberTooLong", t);
   }
 
   return newErrors;
 }
 
-export function validateStep2Data(formData: DisputeFormValues): ErrorRecord {
+export function validateStep2Data(
+  formData: DisputeFormValues,
+  t?: DisputeTranslator
+): ErrorRecord {
   const newErrors: ErrorRecord = {};
 
   const reason = formData.reason?.trim() ?? "";
   if (!reason) {
-    newErrors.reason = DISPUTE_ERRORS.reasonRequired;
+    newErrors.reason = getDisputeError("reasonRequired", t);
   } else if (reason.length > DISPUTE_FIELD_LIMITS.reason) {
-    newErrors.reason = DISPUTE_ERRORS.reasonTooLong;
+    newErrors.reason = getDisputeError("reasonTooLong", t);
   }
 
   const description = formData.description?.trim() ?? "";
   if (!description) {
-    newErrors.description = DISPUTE_ERRORS.descriptionRequired;
+    newErrors.description = getDisputeError("descriptionRequired", t);
   } else if (description.length < 20) {
-    newErrors.description = DISPUTE_ERRORS.descriptionTooShort;
+    newErrors.description = getDisputeError("descriptionTooShort", t);
   } else if (description.length > DISPUTE_FIELD_LIMITS.description) {
-    newErrors.description = DISPUTE_ERRORS.descriptionTooLong;
+    newErrors.description = getDisputeError("descriptionTooLong", t);
   }
 
   return newErrors;
 }
 
-export function validateStep3Data(formData: DisputeFormValues): ErrorRecord {
+export function validateStep3Data(
+  formData: DisputeFormValues,
+  t?: DisputeTranslator
+): ErrorRecord {
   const newErrors: ErrorRecord = {};
 
   if (formData.files.length === 0) {
-    newErrors.files = DISPUTE_ERRORS.filesRequired;
+    newErrors.files = getDisputeError("filesRequired", t);
     return newErrors;
   }
 
   if (formData.files.length > MAX_DISPUTE_FILES) {
-    newErrors.files = DISPUTE_ERRORS.filesTooMany;
+    newErrors.files = getDisputeError("filesTooMany", t);
     return newErrors;
   }
 
   const fileError = formData.files
-    .map((file) => getDisputeFileError(file))
+    .map((file) => getDisputeFileError(file, t))
     .find((message): message is string => message !== null);
 
   if (fileError) {
@@ -84,11 +93,14 @@ export function validateStep3Data(formData: DisputeFormValues): ErrorRecord {
   return newErrors;
 }
 
-export function validateStep4Data(formData: DisputeFormValues): ErrorRecord {
+export function validateStep4Data(
+  formData: DisputeFormValues,
+  t?: DisputeTranslator
+): ErrorRecord {
   const newErrors: ErrorRecord = {};
 
   if (!formData.agreeToTerms) {
-    newErrors.agreeToTerms = DISPUTE_ERRORS.agreeToTerms;
+    newErrors.agreeToTerms = getDisputeError("agreeToTerms", t);
   }
 
   return newErrors;

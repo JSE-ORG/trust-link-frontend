@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye } from "lucide-react";
+import { Eye, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,6 +12,11 @@ import {
   patchVendorNotifications,
   VendorNotificationPreferences,
 } from "@/lib/api";
+import {
+  isNotificationSoundEnabled,
+  playNotificationChime,
+  setNotificationSoundEnabled,
+} from "@/lib/notificationSound";
 
 type EventKey = keyof VendorNotificationPreferences;
 
@@ -40,6 +45,15 @@ export default function NotificationSettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [previewEvent, setPreviewEvent] = useState<EventKey | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    isNotificationSoundEnabled()
+  );
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setNotificationSoundEnabled(next);
+  };
 
   // Identifies the latest load; responses from older (superseded or
   // cancelled) loads are ignored so they cannot overwrite current state.
@@ -130,6 +144,45 @@ export default function NotificationSettingsPage() {
       <p className="mb-8 text-sm text-zinc-500 dark:text-zinc-400">
         Choose how you want to be notified for each escrow event.
       </p>
+
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-zinc-200 bg-white px-6 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <div>
+          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            Sound alerts
+          </p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Play an audio chime when new escrow notifications arrive.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={playNotificationChime}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Test chime
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={soundEnabled}
+            aria-label="Sound alerts"
+            onClick={handleToggleSound}
+            className={`relative inline-flex h-6 w-11 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 ${
+              soundEnabled
+                ? "bg-zinc-900 dark:bg-zinc-100"
+                : "bg-zinc-200 dark:bg-zinc-700"
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out dark:bg-zinc-900 ${
+                soundEnabled ? "translate-x-5" : "translate-x-0"
+              }`}
+            />
+          </button>
+        </div>
+      </div>
 
       <div className="rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
         {/* Header row */}

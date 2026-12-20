@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { DisputeFormValues } from "@/lib/validations/dispute";
 import {
-  DISPUTE_ERRORS,
+  getDisputeError,
   isAllowedDisputeMimeType,
   MAX_DISPUTE_FILE_SIZE,
 } from "@/lib/validations/dispute";
@@ -31,6 +32,7 @@ export function useDisputeFormState({
   onSuccess,
   onError,
 }: UseDisputeFormStateOptions = {}) {
+  const { t } = useTranslation();
   const [currentStep, setCurrentStep] = useState<Step>(1);
   const [formData, setFormData] = useState<DisputeFormValues>({
     name: "",
@@ -61,16 +63,16 @@ export function useDisputeFormState({
       let newErrors: Partial<Record<keyof DisputeFormValues, string>> = {};
       switch (step) {
         case 1:
-          newErrors = validateStep1Data(formData);
+          newErrors = validateStep1Data(formData, t);
           break;
         case 2:
-          newErrors = validateStep2Data(formData);
+          newErrors = validateStep2Data(formData, t);
           break;
         case 3:
-          newErrors = validateStep3Data(formData);
+          newErrors = validateStep3Data(formData, t);
           break;
         case 4:
-          newErrors = validateStep4Data(formData);
+          newErrors = validateStep4Data(formData, t);
           break;
       }
 
@@ -88,7 +90,7 @@ export function useDisputeFormState({
 
       return true;
     },
-    [formData]
+    [formData, t]
   );
 
   const handleNext = useCallback(() => {
@@ -137,7 +139,7 @@ export function useDisputeFormState({
       if (rejectedByType.length > 0) {
         setErrors((prev) => ({
           ...prev,
-          files: DISPUTE_ERRORS.fileType,
+          files: getDisputeError("fileType", t),
         }));
         return;
       }
@@ -145,7 +147,7 @@ export function useDisputeFormState({
       if (rejectedBySize.length > 0) {
         setErrors((prev) => ({
           ...prev,
-          files: DISPUTE_ERRORS.fileTooLarge,
+          files: getDisputeError("fileTooLarge", t),
         }));
         return;
       }
@@ -153,7 +155,7 @@ export function useDisputeFormState({
       setErrors((prev) => ({ ...prev, files: undefined }));
       updateField("files", [...formData.files, ...selectedFiles]);
     },
-    [formData.files, updateField]
+    [formData.files, t, updateField]
   );
 
   const removeFile = useCallback(

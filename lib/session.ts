@@ -35,10 +35,21 @@ export const LEGACY_STORAGE_KEYS = [
   "wallet.session",
 ] as const;
 
+/** The localStorage key that holds the cached subscription tier. */
+export const SUBSCRIPTION_CACHE_KEY = "subscription.cache" as const;
+
+/** LocalStorage keys that hold cached vendor profile data. */
+export const PROFILE_STORAGE_KEYS = [
+  "vendor.profile",
+  "trustlink:profile",
+] as const;
+
 /** All localStorage keys that must be cleared on session expiry. */
 export const SESSION_STORAGE_KEYS = [
   SESSION_KEY,
   PUBLIC_KEY_STORAGE_KEY,
+  SUBSCRIPTION_CACHE_KEY,
+  ...PROFILE_STORAGE_KEYS,
   ...LEGACY_STORAGE_KEYS,
 ] as const;
 
