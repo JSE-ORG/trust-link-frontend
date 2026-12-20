@@ -143,7 +143,12 @@ export default function VendorDashboardList({
           selectedCount={selection.selectedCount}
         />
       ) : (
-        <VendorEscrowTable {...sharedListProps} />
+        <VendorEscrowTable
+          {...sharedListProps}
+          sortKey={filters.sortKey}
+          sortDir={filters.sortDir}
+          onSortToggle={filters.toggleSort}
+        />
       )}
 
       {hasFilteredResults && filters.totalPages > 1 && (

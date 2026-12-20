@@ -194,7 +194,10 @@
     "emailReceipt": "Adresse e-mail pour le reçu",
     "payNow": "Payer maintenant",
     "waitingForFreighter": "En attente de Freighter...",
-    "expiredCountdown": "Expiré"
+    "expiredCountdown": "Expiré",
+    "fiatPreviewLabel": "Total approximatif",
+    "previewCurrency": "Devise d'aperçu",
+    "fiatPreviewDisclaimer": "Les montants fiat sont approximatifs. Le règlement sur chaîne s'effectue en USDC."
   },
   "tracking": {
     "title": "Suivre votre commande",
