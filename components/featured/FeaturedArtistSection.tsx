@@ -2,6 +2,7 @@ import { MapPin, ShieldCheck, Star } from "lucide-react";
 import Link from "next/link";
 
 import OptimizedImage from "@/components/ui/OptimizedImage";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 interface FeaturedArtist {
   id: string;
@@ -67,6 +68,42 @@ const FEATURED_ARTISTS: FeaturedArtist[] = [
   },
 ];
 
+export interface FeaturedArtistSectionProps {
+  /** Renders matching card skeletons while featured vendor data is loading. */
+  loading?: boolean;
+}
+
+/** Renders a 4-card skeleton grid matching FeaturedArtistSection dimensions to avoid CLS. */
+export function FeaturedArtistSectionSkeleton() {
+  return (
+    <div
+      className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6"
+      aria-busy="true"
+      aria-label="Loading featured artists"
+    >
+      {[...Array(4)].map((_, index) => (
+        <div
+          key={index}
+          data-testid="featured-artist-skeleton"
+          className="rounded-2xl border border-[var(--border)] bg-white p-6 shadow-sm"
+        >
+          <div className="flex flex-col items-center text-center">
+            <Skeleton className="w-20 h-20 flex-shrink-0 rounded-full mb-4" />
+            <Skeleton className="h-6 w-36 mb-1" />
+            <Skeleton className="h-3 w-24 mb-2" />
+            <Skeleton className="h-4 w-20 mb-3" />
+            <Skeleton className="h-3.5 w-24 mb-1" />
+            <Skeleton className="h-3.5 w-28" />
+            <div className="mt-4 pt-4 border-t border-[var(--border)] w-full flex justify-center">
+              <Skeleton className="h-4 w-24" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Server component — no client-side interactivity needed.
  * Being a server component means its JS is never sent to the browser,
@@ -80,7 +117,9 @@ const FEATURED_ARTISTS: FeaturedArtist[] = [
  * - The first card's image uses priority=true (eager + preload) because it is
  *   likely in-viewport on load and contributes to LCP.
  */
-export default function FeaturedArtistSection() {
+export default function FeaturedArtistSection({
+  loading = false,
+}: FeaturedArtistSectionProps = {}) {
   return (
     <section className="py-20 sm:py-24 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -93,6 +132,9 @@ export default function FeaturedArtistSection() {
           </p>
         </div>
 
+        {loading ? (
+          <FeaturedArtistSectionSkeleton />
+        ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {FEATURED_ARTISTS.map((artist, index) => (
             <Link
@@ -172,6 +214,7 @@ export default function FeaturedArtistSection() {
             </Link>
           ))}
         </div>
+        )}
       </div>
     </section>
   );
