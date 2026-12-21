@@ -6,7 +6,7 @@ Whether you're fixing a broken button on mobile, building a new dashboard page, 
 
 ---
 
-## 📋 Table of Contents
+##  Table of Contents
 
 - [Code of Conduct](#code-of-conduct)
 - [Stellar Wave Program](#stellar-wave-program)
