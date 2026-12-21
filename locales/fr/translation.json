@@ -337,6 +337,10 @@
     "perMonth": "/mois"
   },
   "network": {
+    "testnetBanner": {
+      "message": "Vous êtes sur Testnet — les fonds n'ont aucune valeur réelle",
+      "dismiss": "Ignorer la notification Testnet"
+    },
     "offlineBanner": {
       "message": "Vous êtes hors ligne. Certaines fonctionnalités peuvent être indisponibles jusqu'à ce que votre connexion soit rétablie.",
       "checkConnection": "Vérifier la connexion",

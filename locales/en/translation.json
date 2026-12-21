@@ -343,6 +343,10 @@
     "perMonth": "/month"
   },
   "network": {
+    "testnetBanner": {
+      "message": "You are on Testnet — funds have no real value",
+      "dismiss": "Dismiss testnet notification"
+    },
     "offlineBanner": {
       "message": "You are offline. Some features may be unavailable until your connection is restored.",
       "checkConnection": "Check connection",

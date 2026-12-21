@@ -337,6 +337,10 @@
     "perMonth": "/month"
   },
   "network": {
+    "testnetBanner": {
+      "message": "You dey on Testnet — funds no get real value",
+      "dismiss": "Dismiss testnet notification"
+    },
     "offlineBanner": {
       "message": "You dey offline. Some features fit no work until your internet connection come back.",
       "checkConnection": "Check connection",

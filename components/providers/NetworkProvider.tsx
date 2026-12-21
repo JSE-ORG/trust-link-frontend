@@ -57,6 +57,9 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
     setNetworkState(net);
     if (typeof window !== "undefined") {
       localStorage.setItem(STORAGE_KEY, net);
+      if (net === "testnet") {
+        sessionStorage.removeItem("testnet_banner_dismissed");
+      }
     }
   }, []);
 
@@ -65,6 +68,9 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
       const next = prev === "testnet" ? "mainnet" : "testnet";
       if (typeof window !== "undefined") {
         localStorage.setItem(STORAGE_KEY, next);
+        if (next === "testnet") {
+          sessionStorage.removeItem("testnet_banner_dismissed");
+        }
       }
       return next;
     });
