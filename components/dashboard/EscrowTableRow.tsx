@@ -6,6 +6,7 @@ import React, { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import EscrowCountdown from "@/components/payment/EscrowCountdown";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import OptimizedImage from "@/components/ui/OptimizedImage";
 import { formatTimeAgo } from "@/lib/utils";
@@ -106,6 +107,9 @@ function EscrowTableRowComponent({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {isPending && escrow.expiresAt ? (
+            <EscrowCountdown expiresAt={escrow.expiresAt} />
+          ) : null}
           <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
             {escrow.status}
           </span>

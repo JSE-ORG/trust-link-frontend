@@ -1,9 +1,7 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -60,22 +58,30 @@ export function formatDisputeForCsv(dispute: Dispute): DisputeCsvRow {
 }
 
 type SortField = "date" | "amount" | "status";
-type FilterTab = "all" | "open" | "resolved";
-
-const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
-  { id: "all", label: "All" },
-  { id: "open", label: "Open" },
-  { id: "resolved", label: "Resolved" },
-];
-
-function matchesFilter(dispute: Dispute, tab: FilterTab): boolean {
-  if (tab === "all") return true;
-  if (tab === "open") return dispute.status !== "RESOLVED";
-  return dispute.status === "RESOLVED";
 export type StatusFilter = "all" | "open" | "resolved";
 
 function isValidStatusFilter(value: string | null): value is StatusFilter {
   return value === "all" || value === "open" || value === "resolved";
+}
+
+function matchesSearchQuery(dispute: Dispute, rawQuery: string): boolean {
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) return true;
+
+  const extra = dispute as Dispute & {
+    claimantName?: string;
+    claimantEmail?: string;
+  };
+  const candidates = [
+    dispute.id,
+    dispute.escrowId,
+    dispute.escrow?.id,
+    dispute.buyerId,
+    dispute.escrow?.buyerId,
+    extra.claimantName,
+    extra.claimantEmail,
+  ];
+  return candidates.some((val) => val?.toLowerCase().includes(query));
 }
 
 function DisputesListSkeleton() {
@@ -128,7 +134,7 @@ export function DisputesListClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sortField, setSortField] = useState<SortField>("date");
-  const [filterTab, setFilterTab] = useState<FilterTab>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [disputes, setDisputes] = useState<Dispute[]>([]);
 
   const queryStatus = searchParams?.get("status")?.toLowerCase() ?? null;
@@ -168,35 +174,6 @@ export function DisputesListClient() {
     return () => { isMounted = false; };
   }, [router]);
 
-  const sortedDisputes = useMemo(() => sortDisputes(disputes, sortField), [disputes, sortField]);
-  const filteredDisputes = useMemo(
-    () => sortedDisputes.filter((dispute) => matchesFilter(dispute, filterTab)),
-    [sortedDisputes, filterTab]
-  );
-  const tabCounts = useMemo(
-    () => ({
-      all: disputes.length,
-      open: disputes.filter((dispute) => matchesFilter(dispute, "open")).length,
-      resolved: disputes.filter((dispute) => matchesFilter(dispute, "resolved")).length,
-    }),
-    [disputes]
-  );
-
-  function handleTabKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    event.preventDefault();
-
-    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
-    const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (currentIndex === -1) return;
-
-    const nextIndex = event.key === "ArrowRight"
-      ? (currentIndex + 1) % buttons.length
-      : (currentIndex - 1 + buttons.length) % buttons.length;
-
-    buttons[nextIndex].focus();
-    setFilterTab(FILTER_TABS[nextIndex].id);
-  }
   const counts = useMemo(() => {
     const all = disputes.length;
     const open = disputes.filter((d) => d.status.toLowerCase() !== "resolved").length;
@@ -205,14 +182,14 @@ export function DisputesListClient() {
   }, [disputes]);
 
   const filteredDisputes = useMemo(() => {
-    if (statusFilter === "open") {
-      return disputes.filter((d) => d.status.toLowerCase() !== "resolved");
-    }
-    if (statusFilter === "resolved") {
-      return disputes.filter((d) => d.status.toLowerCase() === "resolved");
-    }
-    return disputes;
-  }, [disputes, statusFilter]);
+    const byStatus =
+      statusFilter === "open"
+        ? disputes.filter((d) => d.status.toLowerCase() !== "resolved")
+        : statusFilter === "resolved"
+          ? disputes.filter((d) => d.status.toLowerCase() === "resolved")
+          : disputes;
+    return byStatus.filter((d) => matchesSearchQuery(d, searchQuery));
+  }, [disputes, statusFilter, searchQuery]);
 
   const sortedDisputes = useMemo(
     () => sortDisputes(filteredDisputes, sortField),
@@ -349,80 +326,33 @@ export function DisputesListClient() {
         </div>
       </header>
 
-      {!isLoading && !error ? (
-        <div
-          role="tablist"
-          aria-label="Filter disputes by status"
-          className="mb-6 flex flex-wrap items-center gap-2"
-          onKeyDown={handleTabKeyDown}
-        >
-          {FILTER_TABS.map((tab) => (
+      <div className="mb-4">
+        <div className="relative w-full sm:max-w-md">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by dispute ID, escrow ID, or claimant..."
+            aria-label="Search disputes by ID, escrow ID, or claimant"
+            className="w-full rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-9 text-sm text-zinc-900 outline-none transition focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
+          />
+          {searchQuery ? (
             <button
-              key={tab.id}
               type="button"
-              role="tab"
-              id={`disputes-tab-${tab.id}`}
-              aria-selected={filterTab === tab.id}
-              aria-controls="disputes-panel"
-              tabIndex={filterTab === tab.id ? 0 : -1}
-              onClick={() => setFilterTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                filterTab === tab.id
-                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
-                  : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              }`}
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear dispute search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
             >
-              {tab.label}
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-xs ${
-                  filterTab === tab.id
-                    ? "bg-white/20 text-white dark:bg-zinc-900/20 dark:text-zinc-900"
-                    : "bg-white text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
-                }`}
-              >
-                {tabCounts[tab.id]}
-              </span>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          ))}
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
-      {isLoading ? <DisputesListSkeleton /> : null}
-      {error ? (
-        <FetchErrorState
-          title="We couldn't load disputes"
-          message={getFetchErrorMessage(error, "Failed to load disputes.")}
-          onRetry={() => {
-            setError(null);
-            setIsLoading(true);
-            void getAdminDisputes(window.localStorage.getItem("wallet.jwt") ?? "")
-              .then(setDisputes)
-              .catch((caught) => {
-                setError(caught instanceof Error ? caught.message : "Failed to load disputes");
-              })
-              .finally(() => setIsLoading(false));
-          }}
-          className="min-h-[160px]"
-        />
-      ) : null}
-
-      {!isLoading && !error && filteredDisputes.length === 0 ? (
-        <p className="text-sm text-zinc-500" role="status">
-          {filterTab === "all"
-            ? "No disputes right now."
-            : `No ${filterTab} disputes right now.`}
-        </p>
-      ) : null}
-
-      {!isLoading && !error && filteredDisputes.length > 0 ? (
-        <div
-          id="disputes-panel"
-          role="tabpanel"
-          aria-labelledby={`disputes-tab-${filterTab}`}
-          className="space-y-4"
-        >
-          <div className="space-y-4" role="list" aria-label="Disputes list">
-            {filteredDisputes.map((dispute) => (
       <div className="mb-6 border-b border-zinc-200 dark:border-zinc-800">
         <div
           role="tablist"
@@ -546,8 +476,7 @@ export function DisputesListClient() {
             </article>
             ))}
           </div>
-        </div>
-      ) : null}
+        ) : null}
       </div>
     </section>
   );

@@ -1,4 +1,13 @@
+"use client";
+
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
+
+const LANGUAGE_OPTIONS = [
+  { code: "en", label: "English" },
+  { code: "fr", label: "Français" },
+  { code: "pcm", label: "Nigerian Pidgin" },
+] as const;
 
 const PRODUCT_LINKS = [
   { href: "/create", label: "Create escrow" },
@@ -44,6 +53,11 @@ function StellarIcon() {
 }
 
 export default function HomePageFooter() {
+  const { i18n } = useTranslation();
+  const currentLang = LANGUAGE_OPTIONS.some((opt) => opt.code === i18n.language)
+    ? i18n.language
+    : "en";
+
   return (
     <footer className="bg-[var(--foreground)] text-white py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -145,8 +159,28 @@ export default function HomePageFooter() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-white/10 mt-12 pt-8 text-center text-white/50 text-sm">
-          © 2025 TrustLink. Built on Stellar.
+        <div className="border-t border-white/10 mt-12 pt-8 flex flex-col items-center justify-between gap-4 sm:flex-row text-white/50 text-sm">
+          <span>© 2025 TrustLink. Built on Stellar.</span>
+          <div className="flex items-center gap-2">
+            <label htmlFor="footer-language-select" className="text-xs text-white/70">
+              Language
+            </label>
+            <select
+              id="footer-language-select"
+              aria-label="Select language"
+              value={currentLang}
+              onChange={(e) => {
+                void i18n.changeLanguage(e.target.value);
+              }}
+              className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-xs text-white outline-none focus:border-white/50"
+            >
+              {LANGUAGE_OPTIONS.map((lang) => (
+                <option key={lang.code} value={lang.code} className="bg-zinc-900 text-white">
+                  {lang.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
     </footer>

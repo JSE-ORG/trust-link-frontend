@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Sparkles, X } from "lucide-react";
+import { BarChart3, RefreshCw, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -23,13 +23,26 @@ function UpgradeBanner({ onDismiss }: { onDismiss: () => void }) {
   );
 }
 
+const AUTO_REFRESH_INTERVAL_MS = 60_000;
+
 export default function DashboardClient() {
   const { t } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isChecking, setIsChecking] = useState(true);
   const [showUpgradeBanner, setShowUpgradeBanner] = useState(false);
+  const [refreshSignal, setRefreshSignal] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(false);
   const didStrip = useRef(false);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const intervalId = window.setInterval(() => {
+      setRefreshSignal((prev) => prev + 1);
+    }, AUTO_REFRESH_INTERVAL_MS);
+    return () => window.clearInterval(intervalId);
+  }, [autoRefresh]);
 
   useEffect(() => {
     if (!window.localStorage.getItem(SESSION_KEY)) { router.push("/?reason=session_expired"); return; }
@@ -52,8 +65,8 @@ export default function DashboardClient() {
     <div className="min-h-screen bg-zinc-50 p-6 dark:bg-black"><div className="mx-auto max-w-4xl">
       {showUpgradeBanner ? <UpgradeBanner onDismiss={() => setShowUpgradeBanner(false)} /> : null}
       <UpgradeCTA />
-      <div className="mb-6 flex items-center justify-between"><div className="flex items-center gap-3"><h1 className="text-3xl font-semibold text-zinc-950 dark:text-white">{t("dashboard.title")}</h1><Link href="/dashboard/analytics" className="hidden items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-medium sm:inline-flex"><BarChart3 className="h-4 w-4" />{t("dashboard.analytics")}</Link></div><div className="flex items-center gap-4"><CurrencyDropdown /></div></div>
-      <ErrorBoundary><DashboardSection /></ErrorBoundary>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3"><h1 className="text-3xl font-semibold text-zinc-950 dark:text-white">{t("dashboard.title")}</h1><Link href="/dashboard/analytics" className="hidden items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-medium sm:inline-flex"><BarChart3 className="h-4 w-4" />{t("dashboard.analytics")}</Link></div><div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => setRefreshSignal((prev) => prev + 1)} disabled={isRefreshing} aria-label="Refresh escrows" className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-900"><RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} aria-hidden="true" /><span>Refresh</span></button><button type="button" aria-pressed={autoRefresh} onClick={() => setAutoRefresh((prev) => !prev)} className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition ${autoRefresh ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900"}`}><span className={`h-2 w-2 rounded-full ${autoRefresh ? "bg-emerald-500" : "bg-zinc-400"}`} aria-hidden="true" /><span>Auto-refresh (60s)</span></button><CurrencyDropdown /></div></div>
+      <ErrorBoundary><DashboardSection refreshSignal={refreshSignal} onRefreshStateChange={setIsRefreshing} /></ErrorBoundary>
     </div></div>
   );
 }

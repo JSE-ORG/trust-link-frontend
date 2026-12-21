@@ -125,4 +125,11 @@ describe("FeaturedArtistSection", () => {
     const secondImage = screen.getByAltText("Artisan Crafts Studio avatar");
     expect(secondImage).toHaveAttribute("loading", "lazy");
   });
+
+  it("renders four skeleton cards when loading is true", () => {
+    render(<FeaturedArtistSection loading />);
+
+    expect(screen.getAllByTestId("featured-artist-skeleton")).toHaveLength(4);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
 });
