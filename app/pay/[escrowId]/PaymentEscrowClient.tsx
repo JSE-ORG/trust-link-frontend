@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Loader2 } from "lucide-react";
+import { AlertTriangle, Download, Loader2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +19,6 @@ import { isValidContractId } from "@/lib/stellar/contract";
 import { connectFreighter, isFreighterInstalled, signTransaction } from "@/lib/stellar/freighter";
 import { type ContactErrors, validateBuyerContact } from "@/lib/validations/payment";
 import { Escrow, EscrowStatusConst } from "@/types";
-import { formatCurrency, formatUSDC, type CurrencyCode } from "@/utils/currency";
 import { type CurrencyCode, formatCurrency, formatUSDC } from "@/utils/currency";
 
 const TrackingTimeline = dynamic(
@@ -45,7 +44,13 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
   const [previewCurrency, setPreviewCurrency] =
     useState<Exclude<CurrencyCode, "USDC">>("USD");
   const { connect, isLoading, publicKey } = useWallet();
-  const { config, network } = useNetwork();
+  const { config, network, setNetwork } = useNetwork();
+  const expectedNetwork: "testnet" | "mainnet" =
+    process.env.NEXT_PUBLIC_STELLAR_NETWORK === "mainnet" ||
+    process.env.NEXT_PUBLIC_STELLAR_NETWORK === "public"
+      ? "mainnet"
+      : "testnet";
+  const isNetworkMismatch = network !== expectedNetwork;
   const [error, setError] = useState<string | null>(null);
   const [isPaying, setIsPaying] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -57,7 +62,6 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
   const [hasExpired, setHasExpired] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [paymentStage, setPaymentStage] = useState<"idle" | "authenticating" | "submitting" | "settled">("idle");
-  const [previewCurrency, setPreviewCurrency] = useState<CurrencyCode>("USD");
 
   const amount = escrow.amount;
   const fee = useMemo(() => Number(((amount * PLATFORM_FEE_PERCENT) / 100).toFixed(2)), [amount]);
@@ -190,6 +194,31 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
         <h1 className="text-3xl font-semibold text-zinc-950 dark:text-zinc-100">{t("payment.completeTitle")}</h1>
         <p className="mt-1 text-sm text-zinc-500">{t("payment.escrowIdPrefix", { id: escrowId })}</p>
       </header>
+
+      {isNetworkMismatch ? (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              aria-hidden="true"
+            />
+            <span>
+              Network mismatch: currently connected to <strong>{network}</strong>, but this escrow requires{" "}
+              <strong>{expectedNetwork}</strong>.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNetwork(expectedNetwork)}
+            className="shrink-0 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+          >
+            Switch Network
+          </button>
+        </div>
+      ) : null}
 
       {escrow.expiresAt && (escrow.status === EscrowStatusConst.PENDING || escrow.status === EscrowStatusConst.EXPIRED) && (
         <EscrowCountdown
