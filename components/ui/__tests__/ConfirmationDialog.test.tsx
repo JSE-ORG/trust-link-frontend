@@ -170,6 +170,22 @@ describe("ConfirmationDialog (issue #69)", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
 
+  it("disables both buttons and shows a spinner when isLoading is true", () => {
+    render(
+      <ConfirmationDialog
+        open
+        title="Confirm"
+        isLoading
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
+    );
+    const confirmBtn = screen.getByRole("button", { name: /please wait/i });
+    expect(confirmBtn).toBeDisabled();
+    expect(confirmBtn.querySelector("svg")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  });
+
   it("exposes accessible dialog semantics", () => {
     render(
       <ConfirmationDialog
