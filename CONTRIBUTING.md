@@ -53,7 +53,7 @@ This repository is part of the **[Stellar Wave Program](https://www.drips.networ
 | `complexity: medium` | 150 pts | New component, bug fix, unit test suite |
 | `complexity: high` | 200 pts | Full page implementation, major refactor, new integration |
 
-> ⚡ Apply early during a Wave cycle. Maintainers assign contributors fast — don't apply without your dev environment ready to go.
+
 
 ---
 
