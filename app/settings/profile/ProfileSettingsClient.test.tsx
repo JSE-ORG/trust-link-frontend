@@ -116,5 +116,24 @@ describe("ProfileSettingsClient storage failures", () => {
       expect(emailInput).toHaveFocus();
       expect(screen.getByText("Enter a valid email address.")).toHaveAttribute("role", "alert");
     });
+
+    it("updates bio character counter live and blocks saving beyond 300 characters", () => {
+      render(<ProfileSettingsClient />);
+      const businessNameInput = screen.getByLabelText(/Business Name/);
+      const bioInput = screen.getByLabelText(/Short Bio/);
+
+      expect(screen.getByText("0 / 300")).toBeInTheDocument();
+
+      fireEvent.change(businessNameInput, { target: { value: "Acme Goods" } });
+      fireEvent.change(bioInput, { target: { value: "a".repeat(260) } });
+      expect(screen.getByText("260 / 300")).toHaveClass("text-amber-600");
+
+      fireEvent.change(bioInput, { target: { value: "a".repeat(301) } });
+      expect(screen.getByText("301 / 300")).toHaveClass("text-red-600");
+
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+      expect(bioInput).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByText("Bio must be 300 characters or fewer.")).toHaveAttribute("role", "alert");
+    });
   });
 });

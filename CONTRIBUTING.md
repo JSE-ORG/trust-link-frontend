@@ -6,7 +6,7 @@ Whether you're fixing a broken button on mobile, building a new dashboard page, 
 
 ---
 
-## 📋 Table of Contents
+##  Table of Contents
 
 - [Code of Conduct](#code-of-conduct)
 - [Stellar Wave Program](#stellar-wave-program)
@@ -53,7 +53,7 @@ This repository is part of the **[Stellar Wave Program](https://www.drips.networ
 | `complexity: medium` | 150 pts | New component, bug fix, unit test suite |
 | `complexity: high` | 200 pts | Full page implementation, major refactor, new integration |
 
-> ⚡ Apply early during a Wave cycle. Maintainers assign contributors fast — don't apply without your dev environment ready to go.
+
 
 ---
 

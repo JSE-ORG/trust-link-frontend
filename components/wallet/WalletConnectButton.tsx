@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { NetworkContext } from "@/components/providers/NetworkProvider";
 import { Skeleton } from "@/components/ui/Skeleton";
 import useWallet from "@/hooks/useWallet";
-import { getStellarExpertAccountUrl } from "@/lib/explorer";
+import { getStellarExpertAccountUrl, getStellarExpertUrl } from "@/lib/explorer";
+import { isFreighterInstalled } from "@/lib/stellar/freighter";
 import { truncateAddress } from "@/utils/truncateAddress";
 
 export interface WalletConnectButtonProps {
@@ -167,21 +168,54 @@ export default function WalletConnectButton({
     );
   }
 
+  const FREIGHTER_INSTALL_URL = "https://www.freighter.app/";
+
+  const handleConnectClick = async () => {
+    const installed = await isFreighterInstalled();
+    if (!installed) {
+      toast.error("Freighter wallet extension is not installed.", {
+        action: {
+          label: "Install Freighter",
+          onClick: () => {
+            window.open(FREIGHTER_INSTALL_URL, "_blank", "noopener,noreferrer");
+          },
+        },
+      });
+      return;
+    }
+    await connect();
+  };
+
   if (!isInstalled) {
+    if (isNavbar) {
+      return (
+        <a
+          href={FREIGHTER_INSTALL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`inline-flex h-8 items-center gap-1.5 rounded-full bg-warning px-3 text-xs font-semibold text-white shadow-sm transition hover:opacity-90 ${className}`}
+        >
+          <ExternalLink size={14} />
+          Install Freighter
+        </a>
+      );
+    }
+
     return (
-      <a
-        href="https://freighter.app"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={
-          isNavbar
-            ? `inline-flex h-8 items-center gap-1.5 rounded-full bg-warning px-3 text-xs font-semibold text-white shadow-sm transition hover:opacity-90 ${className}`
-            : `inline-flex items-center gap-2 rounded-full bg-warning px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:opacity-90 ${className}`
-        }
-      >
-        <ExternalLink size={isNavbar ? 14 : 16} />
-        Install Freighter
-      </a>
+      <div className={`inline-flex flex-col items-start gap-2 ${className}`}>
+        <a
+          href={FREIGHTER_INSTALL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-full bg-warning px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:opacity-90"
+        >
+          <ExternalLink size={16} />
+          Install Freighter
+        </a>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          Freighter browser extension is required to connect your Stellar wallet.
+        </p>
+      </div>
     );
   }
 
@@ -198,7 +232,7 @@ export default function WalletConnectButton({
     return (
       <button
         type="button"
-        onClick={connect}
+        onClick={handleConnectClick}
         className={
           isNavbar
             ? `inline-flex h-8 items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 text-xs font-semibold text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200 cursor-pointer ${className}`
@@ -255,6 +289,35 @@ export default function WalletConnectButton({
             {error ? <p className="text-xs text-destructive">{error.message}</p> : null}
           </div>
           <div className="border-t border-zinc-100 dark:border-zinc-800 p-1 space-y-0.5">
+            <button
+              type="button"
+              onClick={async () => {
+                if (!publicKey) return;
+                try {
+                  await navigator.clipboard.writeText(publicKey);
+                  toast.success("Address copied to clipboard");
+                } catch {
+                  toast.error("Unable to copy address");
+                }
+                setIsOpen(false);
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+              role="menuitem"
+            >
+              <Copy size={16} className="inline-block mr-2" />
+              Copy Address
+            </button>
+            <a
+              href={getStellarExpertUrl(publicKey ?? "")}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setIsOpen(false)}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+              role="menuitem"
+            >
+              <ExternalLink size={16} className="inline-block mr-2" />
+              View on Stellar Expert
+            </a>
             <button
               type="button"
               role="menuitem"

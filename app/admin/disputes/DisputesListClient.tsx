@@ -1,6 +1,6 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -64,6 +64,26 @@ function isValidStatusFilter(value: string | null): value is StatusFilter {
   return value === "all" || value === "open" || value === "resolved";
 }
 
+function matchesSearchQuery(dispute: Dispute, rawQuery: string): boolean {
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) return true;
+
+  const extra = dispute as Dispute & {
+    claimantName?: string;
+    claimantEmail?: string;
+  };
+  const candidates = [
+    dispute.id,
+    dispute.escrowId,
+    dispute.escrow?.id,
+    dispute.buyerId,
+    dispute.escrow?.buyerId,
+    extra.claimantName,
+    extra.claimantEmail,
+  ];
+  return candidates.some((val) => val?.toLowerCase().includes(query));
+}
+
 function DisputesListSkeleton() {
   return (
     <div className="space-y-4" role="status" aria-live="polite" aria-label="Loading disputes">
@@ -114,6 +134,7 @@ export function DisputesListClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sortField, setSortField] = useState<SortField>("date");
+  const [searchQuery, setSearchQuery] = useState("");
   const [disputes, setDisputes] = useState<Dispute[]>([]);
 
   const queryStatus = searchParams?.get("status")?.toLowerCase() ?? null;
@@ -161,14 +182,14 @@ export function DisputesListClient() {
   }, [disputes]);
 
   const filteredDisputes = useMemo(() => {
-    if (statusFilter === "open") {
-      return disputes.filter((d) => d.status.toLowerCase() !== "resolved");
-    }
-    if (statusFilter === "resolved") {
-      return disputes.filter((d) => d.status.toLowerCase() === "resolved");
-    }
-    return disputes;
-  }, [disputes, statusFilter]);
+    const byStatus =
+      statusFilter === "open"
+        ? disputes.filter((d) => d.status.toLowerCase() !== "resolved")
+        : statusFilter === "resolved"
+          ? disputes.filter((d) => d.status.toLowerCase() === "resolved")
+          : disputes;
+    return byStatus.filter((d) => matchesSearchQuery(d, searchQuery));
+  }, [disputes, statusFilter, searchQuery]);
 
   const sortedDisputes = useMemo(
     () => sortDisputes(filteredDisputes, sortField),
@@ -305,6 +326,33 @@ export function DisputesListClient() {
         </div>
       </header>
 
+      <div className="mb-4">
+        <div className="relative w-full sm:max-w-md">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by dispute ID, escrow ID, or claimant..."
+            aria-label="Search disputes by ID, escrow ID, or claimant"
+            className="w-full rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-9 text-sm text-zinc-900 outline-none transition focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear dispute search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
       <div className="mb-6 border-b border-zinc-200 dark:border-zinc-800">
         <div
           role="tablist"
@@ -426,9 +474,9 @@ export function DisputesListClient() {
                 </Link>
               </div>
             </article>
-          ))}
-        </div>
-      ) : null}
+            ))}
+          </div>
+        ) : null}
       </div>
     </section>
   );

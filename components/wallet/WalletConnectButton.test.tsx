@@ -154,7 +154,9 @@ describe("WalletConnectButton", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("link", { name: /install freighter/i })).toBeInTheDocument();
+      const installLink = screen.getByRole("link", { name: /install freighter/i });
+      expect(installLink).toBeInTheDocument();
+      expect(installLink).toHaveAttribute("href", "https://www.freighter.app/");
     });
   });
 });

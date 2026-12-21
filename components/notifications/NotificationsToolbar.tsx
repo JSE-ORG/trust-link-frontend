@@ -1,4 +1,11 @@
+"use client";
+
 import { ArrowLeft, Bell, CheckCheck, Search, X } from "lucide-react";
+import { useState } from "react";
+
+import ConfirmationDialog from "@/components/ui/ConfirmationDialog";
+
+const MARK_ALL_CONFIRM_THRESHOLD = 5;
 
 interface NotificationsToolbarProps {
   /** Current unread notification count. */
@@ -15,6 +22,21 @@ export function NotificationsToolbar({
   onBack,
   onMarkAllAsRead,
 }: NotificationsToolbarProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const handleMarkAllClick = () => {
+    if (unreadCount > MARK_ALL_CONFIRM_THRESHOLD) {
+      setConfirmOpen(true);
+      return;
+    }
+    onMarkAllAsRead();
+  };
+
+  const handleConfirm = () => {
+    setConfirmOpen(false);
+    onMarkAllAsRead();
+  };
+
   return (
     <div className="mb-6 flex items-center justify-between">
       <div className="flex items-center gap-3">
@@ -39,13 +61,22 @@ export function NotificationsToolbar({
       {unreadCount > 0 && (
         <button
           type="button"
-          onClick={onMarkAllAsRead}
+          onClick={handleMarkAllClick}
           className="flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900"
         >
           <CheckCheck className="h-4 w-4" />
           Mark all as read
         </button>
       )}
+      <ConfirmationDialog
+        open={confirmOpen}
+        title="Mark all notifications as read?"
+        description={`This will mark all ${unreadCount} unread notifications as read.`}
+        confirmLabel="Mark all as read"
+        cancelLabel="Cancel"
+        onConfirm={handleConfirm}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }

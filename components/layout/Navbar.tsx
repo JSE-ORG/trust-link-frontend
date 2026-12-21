@@ -3,14 +3,16 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { useNetwork } from "@/components/providers/NetworkProvider";
+import { WalletContext } from "@/components/providers/WalletProvider";
 import { COMMAND_PALETTE_OPEN_EVENT } from "@/components/ui/CommandPalette";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import WalletConnectButton from "@/components/wallet/WalletConnectButton";
 import { CORE_NAV, isNavigationActive } from "@/lib/navigation";
+import { SESSION_EXPIRED_EVENT, SESSION_KEY } from "@/lib/session";
 
 /**
  * Site navigation bar.
@@ -21,10 +23,28 @@ import { CORE_NAV, isNavigationActive } from "@/lib/navigation";
  * - The network toggle button has a min-w-[88px] so its width is stable
  *   regardless of whether it shows "Mainnet" (shorter) or "Testnet" (longer).
  * - WalletConnectButton renders a compact variant that strictly preserves the 56px height.
+ * - NotificationBell only mounts for authenticated sessions, so it never
+ *   shifts the fixed-height header for anonymous visitors.
  */
 export default function Navbar() {
   const pathname = usePathname();
   const { toggleNetwork, isMainnet } = useNetwork();
+  const wallet = useContext(WalletContext);
+  const [hasStoredSession, setHasStoredSession] = useState(false);
+
+  // Mirrors NotificationProvider's session signal: the context token covers
+  // sign-in without a reload, while the storage read covers a returning
+  // session restored after mount (and re-checks when the session expires).
+  useEffect(() => {
+    const syncSession = () => {
+      setHasStoredSession(Boolean(window.localStorage.getItem(SESSION_KEY)));
+    };
+    syncSession();
+    window.addEventListener(SESSION_EXPIRED_EVENT, syncSession);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, syncSession);
+  }, []);
+
+  const showNotificationBell = Boolean(wallet?.token) || hasStoredSession;
   const [isMac, setIsMac] = useState(false);
 
   useEffect(() => {
@@ -71,6 +91,7 @@ export default function Navbar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          {showNotificationBell && <NotificationBell />}
           <button
             type="button"
             onClick={openCommandPalette}
@@ -108,7 +129,6 @@ export default function Navbar() {
             </span>
           </button>
           <ThemeToggle />
-          <NotificationBell />
         </div>
       </div>
     </header>
