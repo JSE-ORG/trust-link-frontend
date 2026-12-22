@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { NetworkContext } from "@/components/providers/NetworkProvider";
 import { Skeleton } from "@/components/ui/Skeleton";
 import useWallet from "@/hooks/useWallet";
-import { getStellarExpertAccountUrl, getStellarExpertUrl } from "@/lib/explorer";
+import { getStellarExpertAccountUrl } from "@/lib/explorer";
 import { isFreighterInstalled } from "@/lib/stellar/freighter";
 import { truncateAddress } from "@/utils/truncateAddress";
 
@@ -259,7 +259,7 @@ export default function WalletConnectButton({
             ? "inline-flex h-8 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-900 shadow-sm transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
             : "inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-5 py-3 text-sm font-medium text-zinc-900 shadow-sm transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
         }
-        aria-haspopup="true"
+        aria-haspopup="menu"
         aria-expanded={isOpen}
       >
         <span className="h-2 w-2 rounded-full bg-green-500 shrink-0" aria-hidden="true" />
@@ -289,35 +289,6 @@ export default function WalletConnectButton({
             {error ? <p className="text-xs text-destructive">{error.message}</p> : null}
           </div>
           <div className="border-t border-zinc-100 dark:border-zinc-800 p-1 space-y-0.5">
-            <button
-              type="button"
-              onClick={async () => {
-                if (!publicKey) return;
-                try {
-                  await navigator.clipboard.writeText(publicKey);
-                  toast.success("Address copied to clipboard");
-                } catch {
-                  toast.error("Unable to copy address");
-                }
-                setIsOpen(false);
-              }}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-              role="menuitem"
-            >
-              <Copy size={16} className="inline-block mr-2" />
-              Copy Address
-            </button>
-            <a
-              href={getStellarExpertUrl(publicKey ?? "")}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setIsOpen(false)}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-              role="menuitem"
-            >
-              <ExternalLink size={16} className="inline-block mr-2" />
-              View on Stellar Expert
-            </a>
             <button
               type="button"
               role="menuitem"
