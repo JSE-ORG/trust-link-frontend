@@ -5,6 +5,7 @@ import { type JSX, useEffect, useMemo,useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getVendorAnalytics, type VendorAnalyticsPoint, type VendorAnalyticsResponse } from "@/lib/api";
+import { logger } from "@/lib/logger";
 import { SESSION_KEY } from "@/lib/session";
 
 /** `localStorage` key under which the wallet session JWT is stored. */
@@ -78,7 +79,7 @@ export default function DashboardAnalyticsSummary(): JSX.Element {
         const data = await getVendorAnalytics(token);
         if (mounted) setAnalytics(data);
       } catch (err: unknown) {
-        console.error(err);
+        logger.error(err, { scope: "ui", action: "dashboard.fetchAnalytics" });
       } finally {
         if (mounted) setIsLoading(false);
       }

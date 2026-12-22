@@ -5,6 +5,7 @@ import React, { useState } from "react";
 
 import { useNetwork } from "@/components/providers/NetworkProvider";
 import { getStellarExpertUrl } from "@/lib/explorer";
+import { logger } from "@/lib/logger";
 import { cn } from "@/lib/utils";
 import { truncateAddress } from "@/utils/truncateAddress";
 
@@ -25,7 +26,7 @@ export function TrustBadge({ contractAddress, className }: TrustBadgeProps) {
         setTimeout(() => setCopied(false), 2000);
       }
     } catch (err) {
-      console.error("Failed to copy text", err);
+      logger.error(err, { scope: "ui", action: "trustBadge.copyContractAddress" });
     }
   };
 
