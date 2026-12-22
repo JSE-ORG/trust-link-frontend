@@ -60,4 +60,12 @@ describe("UpgradeCTA", () => {
     render(<UpgradeCTA />);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("renders localized dismiss button aria-label via i18n", () => {
+    mockUseSubscription.mockReturnValue({ isPro: false, isLoading: false });
+    render(<UpgradeCTA />);
+
+    const dismissButton = screen.getByRole("button", { name: "Dismiss" });
+    expect(dismissButton).toHaveAttribute("aria-label", "Dismiss");
+  });
 });

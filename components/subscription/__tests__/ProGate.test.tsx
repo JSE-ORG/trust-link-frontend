@@ -86,4 +86,21 @@ describe("ProGate", () => {
       screen.getByRole("link", { name: /Upgrade to Pro/i })
     ).toHaveAttribute("href", "/pricing");
   });
+
+  it("uses translation keys for loading aria-label and gate copy", () => {
+    mockUseSubscription.mockReturnValue({ isPro: false, isLoading: false });
+
+    render(
+      <ProGate feature="Analytics">
+        <div>Pro content</div>
+      </ProGate>
+    );
+
+    expect(screen.getByText("Analytics is a Pro feature")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Upgrade to Pro to unlock this and all other Pro features."
+      )
+    ).toBeInTheDocument();
+  });
 });

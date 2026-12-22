@@ -30,6 +30,7 @@ export default function VendorBulkActionBar({
         <span
           role="status"
           aria-live="polite"
+          aria-atomic="true"
           className="text-sm font-semibold text-zinc-800 dark:text-zinc-100"
         >
           {t("dashboard.selectedCount", { count: selectedCount })}

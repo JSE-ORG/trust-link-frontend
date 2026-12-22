@@ -90,4 +90,33 @@ describe("TrackingTimeline Accessibility and Functional Logic", () => {
     const checkmarks = screen.getAllByTestId("checkmark-icon");
     expect(checkmarks).toHaveLength(1);
   });
+
+  it("renders semantic ordered list and time elements with dateTime attributes", () => {
+    const timestamp = "2026-12-20T12:00:00.000Z";
+    const { container } = render(
+      <TrackingTimeline
+        currentStage="IN_TRANSIT"
+        stages={[
+          {
+            id: "ORDER_PLACED",
+            label: "Order Placed",
+            description: "Escrow funded",
+            timestamp,
+          },
+          {
+            id: "IN_TRANSIT",
+            label: "In Transit",
+            description: "On the way",
+          },
+        ]}
+      />
+    );
+
+    const list = screen.getByRole("list");
+    expect(list.tagName).toBe("OL");
+
+    const timeEl = container.querySelector("time");
+    expect(timeEl).toBeInTheDocument();
+    expect(timeEl).toHaveAttribute("dateTime", timestamp);
+  });
 });
