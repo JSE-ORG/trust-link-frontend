@@ -20,7 +20,7 @@ const BIO_WARN_THRESHOLD = 250;
 function normalizeWebsiteUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:(?!\d+(?:\/|$))/i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
 

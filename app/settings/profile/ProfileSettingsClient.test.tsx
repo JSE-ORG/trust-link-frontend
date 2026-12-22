@@ -135,5 +135,43 @@ describe("ProfileSettingsClient storage failures", () => {
       expect(bioInput).toHaveAttribute("aria-invalid", "true");
       expect(screen.getByText("Bio must be 300 characters or fewer.")).toHaveAttribute("role", "alert");
     });
+
+    it("normalizes bare domains by prepending https:// before saving", () => {
+      render(<ProfileSettingsClient />);
+      fireEvent.change(screen.getByLabelText(/Business Name/), {
+        target: { value: "Acme Goods" },
+      });
+      fireEvent.change(screen.getByLabelText(/Website/), {
+        target: { value: "shop.example.com" },
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+      expect(screen.getByText("Profile saved in this browser.")).toBeInTheDocument();
+      expect(screen.getByLabelText(/Website/)).toHaveValue("https://shop.example.com");
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")).toMatchObject({
+        website: "https://shop.example.com",
+      });
+    });
+
+    it.each(["mailto:user@example.com", "ftp://example.com", "javascript:alert(1)"])(
+      "rejects non-http URI scheme %s instead of prepending https://",
+      (invalidUrl) => {
+        render(<ProfileSettingsClient />);
+        fireEvent.change(screen.getByLabelText(/Business Name/), {
+          target: { value: "Acme Goods" },
+        });
+        const websiteInput = screen.getByLabelText(/Website/);
+        fireEvent.change(websiteInput, { target: { value: invalidUrl } });
+
+        fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        expect(websiteInput).toHaveAttribute("aria-invalid", "true");
+        expect(screen.getByText("Enter a valid http or https website URL.")).toHaveAttribute(
+          "role",
+          "alert"
+        );
+      }
+    );
   });
 });
