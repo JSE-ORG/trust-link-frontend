@@ -181,8 +181,14 @@ export default function CommandPalette() {
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] sm:pt-[20vh] bg-black/40 p-4 backdrop-blur-sm"
       onClick={() => setIsOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setIsOpen(false);
+        }
+      }}
     >
       <FocusTrap
         active={isOpen}
