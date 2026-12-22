@@ -330,6 +330,7 @@ describe("CommandPalette shortcuts, filtering and dismissal", () => {
 
     await user.keyboard("{Control>}k{/Control}");
     const backdrop = container.firstChild as HTMLElement;
+    expect(backdrop).toHaveAttribute("role", "presentation");
     expect(backdrop).toContainElement(screen.getByRole("dialog"));
 
     await user.click(backdrop);
