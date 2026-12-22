@@ -7,17 +7,19 @@ export async function downloadQrCode(
 
   // Use an integer number of pixels per module so the PNG has crisp edges.
   const modules = svg.viewBox.baseVal.width;
-  if (!Number.isFinite(modules) || modules <= 0) throw new Error("QR code has invalid dimensions");
+  if (!Number.isFinite(modules) || modules <= 0)
+    throw new Error("QR code has invalid dimensions");
   const size = modules * Math.max(1, Math.ceil(512 / modules));
   const source = svg.cloneNode(true) as SVGSVGElement;
   source.setAttribute("width", String(size));
   source.setAttribute("height", String(size));
   source.removeAttribute("class");
   source.removeAttribute("style");
-  const svgUrl = URL.createObjectURL(new Blob(
-    [new XMLSerializer().serializeToString(source)],
-    { type: "image/svg+xml;charset=utf-8" }
-  ));
+  const svgUrl = URL.createObjectURL(
+    new Blob([new XMLSerializer().serializeToString(source)], {
+      type: "image/svg+xml;charset=utf-8",
+    })
+  );
 
   let png: Blob;
   try {
@@ -57,5 +59,30 @@ export async function downloadQrCode(
     link.remove();
     // Give the browser time to consume the object URL after the click.
     setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
+  }
+}
+
+/** Downloads the displayed QR as a standalone SVG file. */
+export function downloadQrCodeAsSvg(
+  svg: SVGSVGElement | null | undefined,
+  filename: string
+): void {
+  if (!svg) throw new Error("QR code is not ready");
+
+  const source = svg.cloneNode(true) as SVGSVGElement;
+  source.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const contents = new XMLSerializer().serializeToString(source);
+  const svgBlob = new Blob([contents], { type: "image/svg+xml;charset=utf-8" });
+  const svgUrl = URL.createObjectURL(svgBlob);
+  const link = document.createElement("a");
+
+  try {
+    link.href = svgUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
   }
 }
