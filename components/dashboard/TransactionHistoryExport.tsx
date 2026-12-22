@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { logger } from "@/lib/logger";
 import { generateSummaryPDF } from "@/lib/pdf";
 import type { Escrow } from "@/types";
 
@@ -54,7 +55,7 @@ export default function TransactionHistoryExport({
       await generateSummaryPDF(escrows, vendorId, filename);
       toast.success(t("dashboard.pdfExport.success"));
     } catch (error) {
-      console.error("Export failed:", error);
+      logger.error(error, { scope: "ui", action: "dashboard.exportTransactions" });
       toast.error(t("dashboard.pdfExport.error"));
     } finally {
       setIsExporting(false);

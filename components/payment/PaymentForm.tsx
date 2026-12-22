@@ -10,6 +10,7 @@ import { useNetwork } from "@/components/providers/NetworkProvider";
 import useWallet from "@/hooks/useWallet";
 import { patchBuyerContact } from "@/lib/api";
 import { getStellarExpertTxUrl } from "@/lib/explorer";
+import { logger } from "@/lib/logger";
 import { generateReceiptPDF } from "@/lib/pdf";
 import { buildContractInvocation, parseContractError } from "@/lib/stellar/contract";
 import { signTransaction } from "@/lib/stellar/freighter";
@@ -231,7 +232,11 @@ export default function PaymentForm({
             emailReceipt: true,
           });
         } catch (contactErr) {
-          console.error("Failed to update buyer contact email:", contactErr);
+          logger.error(contactErr, {
+            scope: "escrow",
+            action: "payment.updateBuyerContact",
+            escrowId,
+          });
         }
       }
 
@@ -242,7 +247,11 @@ export default function PaymentForm({
       toast.success(t("payment.confirmationTitle") || "Payment successful");
       onPaymentSuccess?.(hash);
     } catch (err: unknown) {
-      console.error(err);
+      logger.error(err, {
+        scope: "escrow",
+        action: "payment.submitTransaction",
+        escrowId,
+      });
       let msg = "Network request failed";
 
       if (err instanceof Error) {
@@ -280,7 +289,11 @@ export default function PaymentForm({
         timestamp: paidAt ?? undefined,
       });
     } catch (err) {
-      console.error("Receipt download failed:", err);
+      logger.error(err, {
+        scope: "escrow",
+        action: "payment.downloadReceipt",
+        escrowId,
+      });
       toast.error("Failed to generate receipt");
     } finally {
       setIsDownloading(false);
