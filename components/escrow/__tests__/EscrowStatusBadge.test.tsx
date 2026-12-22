@@ -23,7 +23,7 @@ describe("EscrowStatusBadge", () => {
       const { label, variant } = ESCROW_STATUS_MAP[state];
       render(<EscrowStatusBadge status={state} />);
       const liveRegion = screen.getByRole("status");
-      expect(liveRegion).toHaveAccessibleName(`Escrow status updated to: ${label}`);
+      expect(liveRegion).toHaveAccessibleName(`Status updated: ${label}`);
       expect(liveRegion.textContent).toBe(label);
       expect(liveRegion.textContent).not.toContain("Status updated to");
       expect(liveRegion).toHaveAttribute("aria-live", "polite");
@@ -35,14 +35,14 @@ describe("EscrowStatusBadge", () => {
   it("normalizes case-insensitive status strings", () => {
     render(<EscrowStatusBadge status="pEnDiNg" />);
     const badge = screen.getByRole("status");
-    expect(badge).toHaveAccessibleName("Escrow status updated to: Pending");
+    expect(badge).toHaveAccessibleName("Status updated: Pending");
     expect(badge.textContent).toBe("Pending");
   });
 
   it("handles unknown states safely", () => {
     render(<EscrowStatusBadge status="UNKNOWN_STATE" />);
     const liveRegion = screen.getByRole("status");
-    expect(liveRegion).toHaveAccessibleName("Escrow status updated to: UNKNOWN_STATE");
+    expect(liveRegion).toHaveAccessibleName("Status updated: UNKNOWN_STATE");
     expect(liveRegion.closest("div")?.className).toContain("bg-zinc-100");
   });
 
@@ -50,6 +50,6 @@ describe("EscrowStatusBadge", () => {
     render(<EscrowStatusBadge status="Funded" className="custom-class" />);
     const badge = screen.getByRole("status");
     expect(badge.closest("div")?.className).toContain("custom-class");
-    expect(badge).toHaveAccessibleName("Escrow status updated to: Funded");
+    expect(badge).toHaveAccessibleName("Status updated: Funded");
   });
 });
