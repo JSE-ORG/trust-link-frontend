@@ -19,6 +19,7 @@ import { SubscriptionProvider } from "@/components/providers/SubscriptionProvide
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { WalletProvider } from "@/components/providers/WalletProvider";
 import CommandPalette from "@/components/ui/CommandPalette";
+import KeyboardShortcutHelp from "@/components/ui/KeyboardShortcutHelp";
 import TopProgressBar from "@/components/ui/TopProgressBar";
 
 const geistSans = Geist({
@@ -120,6 +121,7 @@ export default function RootLayout({
             </WalletProvider>
           </NetworkProvider>
           <CommandPalette />
+          <KeyboardShortcutHelp />
         </ThemeProvider>
       </body>
     </html>
