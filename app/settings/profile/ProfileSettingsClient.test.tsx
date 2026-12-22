@@ -95,8 +95,12 @@ describe("ProfileSettingsClient storage failures", () => {
       fireEvent.click(submitButton);
 
       expect(businessNameInput).toHaveAttribute("aria-invalid", "true");
+      expect(businessNameInput).toHaveAttribute("aria-describedby", "businessName-error");
       expect(businessNameInput).toHaveFocus();
-      expect(screen.getByText("Business name is required.")).toBeInTheDocument();
+      const businessNameError = screen.getByText("Business name is required.");
+      expect(businessNameError).toBeInTheDocument();
+      expect(businessNameError).toHaveAttribute("id", "businessName-error");
+      expect(businessNameError).toHaveAttribute("role", "alert");
       expect(
         screen.getByText("Please correct the errors in the form before saving.")
       ).toHaveAttribute("role", "alert");
@@ -112,9 +116,31 @@ describe("ProfileSettingsClient storage failures", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
+      expect(businessNameInput).toHaveAttribute("aria-invalid", "false");
+      expect(businessNameInput).not.toHaveAttribute("aria-describedby");
       expect(emailInput).toHaveAttribute("aria-invalid", "true");
+      expect(emailInput).toHaveAttribute("aria-describedby", "email-error");
       expect(emailInput).toHaveFocus();
-      expect(screen.getByText("Enter a valid email address.")).toHaveAttribute("role", "alert");
+      const emailError = screen.getByText("Enter a valid email address.");
+      expect(emailError).toHaveAttribute("id", "email-error");
+      expect(emailError).toHaveAttribute("role", "alert");
+    });
+
+    it("links invalid website input to its alert error message via aria-describedby", () => {
+      render(<ProfileSettingsClient />);
+      const businessNameInput = screen.getByLabelText(/Business Name/);
+      const websiteInput = screen.getByLabelText(/Website/);
+
+      fireEvent.change(businessNameInput, { target: { value: "Acme Goods" } });
+      fireEvent.change(websiteInput, { target: { value: "not a valid url" } });
+
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+      expect(websiteInput).toHaveAttribute("aria-invalid", "true");
+      expect(websiteInput).toHaveAttribute("aria-describedby", "website-error");
+      const websiteError = screen.getByText("Enter a valid http or https website URL.");
+      expect(websiteError).toHaveAttribute("id", "website-error");
+      expect(websiteError).toHaveAttribute("role", "alert");
     });
 
     it("updates bio character counter live and blocks saving beyond 300 characters", () => {
