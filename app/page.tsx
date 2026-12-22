@@ -2,7 +2,6 @@ import { ArrowRight, Lock, Shield, Zap } from "lucide-react";
 import Link from "next/link";
 
 import FeaturedArtistSection from "@/components/featured/FeaturedArtistSection";
-import HomePageContent from "@/components/home/HomePageContent";
 import HomePageFooter from "@/components/home/HomePageFooter";
 import FaqAccordion from "@/components/ui/FaqAccordion";
 import { Accordion } from "@/components/ui/Accordion";
@@ -270,5 +269,4 @@ export default function Home() {
       <HomePageFooter />
     </div>
   );
-  return <HomePageContent />;
 }
