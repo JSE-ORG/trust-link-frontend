@@ -11,10 +11,12 @@ import {
   handleSessionExpired,
   LEGACY_SESSION_EXPIRED_EVENTS,
   LEGACY_STORAGE_KEYS,
+  PROFILE_STORAGE_KEYS,
   PUBLIC_KEY_STORAGE_KEY,
   SESSION_EXPIRED_EVENT,
   SESSION_KEY,
   type SessionRefreshSchedule,
+  SUBSCRIPTION_CACHE_KEY,
 } from "@/lib/session";
 import { getChallenge, verifyChallenge } from "@/lib/stellar";
 import { connectFreighter, isConnected as freighterIsConnected, isFreighterInstalled, signTransaction as freighterSignTransaction } from "@/lib/stellar/freighter";
@@ -76,6 +78,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setLoggerUser(null);
     localStorage.removeItem(PUBLIC_KEY_STORAGE_KEY);
     localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SUBSCRIPTION_CACHE_KEY);
+    for (const key of PROFILE_STORAGE_KEYS) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // ignore storage errors in restricted contexts
+      }
+    }
     for (const key of LEGACY_STORAGE_KEYS) {
       try {
         localStorage.removeItem(key);

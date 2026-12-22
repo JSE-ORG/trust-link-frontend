@@ -154,7 +154,56 @@ describe("WalletConnectButton", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("link", { name: /install freighter/i })).toBeInTheDocument();
+      const installLink = screen.getByRole("link", { name: /install freighter/i });
+      expect(installLink).toBeInTheDocument();
+      expect(installLink).toHaveAttribute("href", "https://www.freighter.app/");
     });
+  });
+
+  it("supports WAI-ARIA menu roles and keyboard navigation with Escape focus return", async () => {
+    vi.mocked(freighter.isFreighterInstalled).mockResolvedValue(true);
+    vi.mocked(freighter.isConnected).mockResolvedValue({ isConnected: false });
+    vi.mocked(freighter.connectFreighter).mockResolvedValue("GABCDE12345XYZ");
+    vi.mocked(stellarAuth.getChallenge).mockResolvedValue("challenge");
+    vi.mocked(freighter.signTransaction).mockResolvedValue("signed-tx");
+    vi.mocked(stellarAuth.verifyChallenge).mockResolvedValue("jwt-token");
+
+    render(
+      <NetworkProvider>
+        <WalletProvider>
+          <WalletConnectButton />
+        </WalletProvider>
+      </NetworkProvider>
+    );
+
+    const connectBtn = await screen.findByRole("button", { name: /connect wallet/i });
+    fireEvent.click(connectBtn);
+
+    const trigger = await screen.findByRole("button", { name: /GABC\.\.\.5XYZ/i });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveAttribute("aria-orientation", "vertical");
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    const items = screen.getAllByRole("menuitem");
+    expect(items).toHaveLength(3);
+    expect(document.activeElement).toBe(items[0]);
+
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[1]);
+
+    fireEvent.keyDown(menu, { key: "End" });
+    expect(document.activeElement).toBe(items[2]);
+
+    fireEvent.keyDown(menu, { key: "Home" });
+    expect(document.activeElement).toBe(items[0]);
+
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
   });
 });

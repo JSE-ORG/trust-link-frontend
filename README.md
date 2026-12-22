@@ -1,4 +1,4 @@
-# 🌐 TrustLink — Frontend
+# TrustLink — Frontend
 
 > **The Web2 experience. The Web3 guarantee.**
 
@@ -35,13 +35,13 @@ VENDOR FLOW                          BUYER FLOW
 
 ## Features
 
-- **🔗 Smart Link Generator** — Vendors create escrow links with one form. Links are shareable anywhere — DMs, bios, stories.
-- **💳 Wallet-native Payments** — Integrates Freighter SDK for in-browser Stellar transaction signing. No private key exposure.
-- **📦 Shipment Tracker** — Live shipment status pulled from logistics APIs (Terminal Africa / GIGL) displayed inline.
-- **⚖️ Dispute Dashboard** — Buyers can flag issues, upload evidence, and track resolution status.
-- **🔔 Real-time Notifications** — Email and SMS alerts via SendGrid/Twilio at every state change.
-- **📱 Mobile-first Design** — Built for the social commerce audience — primarily on mobile.
-- **🌍 No Crypto Knowledge Required** — Blockchain complexity is entirely abstracted from the buyer experience.
+- ** Smart Link Generator** — Vendors create escrow links with one form. Links are shareable anywhere — DMs, bios, stories.
+- ** Wallet-native Payments** — Integrates Freighter SDK for in-browser Stellar transaction signing. No private key exposure.
+- ** Shipment Tracker** — Live shipment status pulled from logistics APIs (Terminal Africa / GIGL) displayed inline.
+- ** Dispute Dashboard** — Buyers can flag issues, upload evidence, and track resolution status.
+- ** Real-time Notifications** — Email and SMS alerts via SendGrid/Twilio at every state change.
+- ** Mobile-first Design** — Built for the social commerce audience — primarily on mobile.
+- ** No Crypto Knowledge Required** — Blockchain complexity is entirely abstracted from the buyer experience.
 
 ---
 
@@ -124,7 +124,7 @@ stateDiagram-v2
 - Node.js `22` (see `.nvmrc` and CI workflows; run `nvm use` or `nvm install` to match)
 - npm (lockfile installation via `package-lock.json`; run `npm ci`)
 - [Freighter Wallet](https://freighter.app/) browser extension (only required for wallet/escrow contract flows)
-- A running instance of the [TrustLink Backend](https://github.com/your-org/trustlink-backend) (only required for live backend API flows)
+- A running instance of the [TrustLink Backend](https://github.com/your-org/trustlink-backend) (only required for live backend API flow)
 
 ### Clean-Clone Checklist
 
@@ -430,7 +430,10 @@ npm run test
 npx vitest run components/providers/SubscriptionProvider.test.tsx
 
 # Unit tests in interactive watch mode
-npx vitest
+npm run test:watch
+
+# Unit tests with coverage report
+npm run test:coverage
 
 # Type checking
 npm run type-check

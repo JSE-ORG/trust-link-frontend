@@ -65,6 +65,8 @@ export default function ShipTrackingModal({
       return;
     }
 
+    const trimmedCustomCarrier = customCarrier.trim();
+    if (carrier === "Other" && !trimmedCustomCarrier) {
     const trimmedCarrier = customCarrier.trim();
     if (carrier === "Other" && !trimmedCarrier) {
       setError(t("dashboard.shipment.customCarrierRequired"));
@@ -82,6 +84,8 @@ export default function ShipTrackingModal({
     try {
       await shipEscrow(escrowId, {
         trackingId: trimmedTrackingId,
+        carrier: carrier === "Other" ? trimmedCustomCarrier : carrier,
+      });
         carrier: carrier === "Other" ? trimmedCarrier : carrier,
       }, token);
 
@@ -177,6 +181,22 @@ export default function ShipTrackingModal({
             </select>
           </div>
 
+          {carrier === "Other" && (
+            <div>
+              <label htmlFor="customCarrier" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                {t("dashboard.shipment.customCarrier")}
+              </label>
+              <input
+                id="customCarrier"
+                value={customCarrier}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => setCustomCarrier(event.target.value)}
+                maxLength={64}
+                required
+                className="mt-2 w-full rounded-3xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
+                placeholder={t("dashboard.shipment.customCarrierPlaceholder")}
+              />
+            </div>
+          )}
           <div className={`grid transition-[grid-template-rows,opacity] duration-200 ${carrier === "Other" ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
             <div className="min-h-0 overflow-hidden">
               {carrier === "Other" && (

@@ -47,7 +47,7 @@ export function EscrowStatusBadge({ status, className }: EscrowStatusBadgeProps)
       aria-atomic="true"
       aria-label={announcement}
     >
-      Status updated to: {config.label}
+      {config.label}
     </Badge>
   );
 }

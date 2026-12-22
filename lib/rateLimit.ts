@@ -53,7 +53,7 @@ export const RATE_LIMITS = {
  * Maximum entries retained in the in-memory fallback map to bound process memory.
  * Defines a safe ceiling preventing unbounded memory accumulation from one-time keys.
  */
-export const MAX_MEMORY_ENTRIES = 10_000;
+export const MAX_MEMORY_ENTRIES = 5_000;
 
 let currentMaxMemoryEntries = MAX_MEMORY_ENTRIES;
 
@@ -61,11 +61,11 @@ const memoryHits = new Map<string, { count: number; reset: number }>();
 
 /**
  * Prunes expired entries from the in-memory rate-limit map.
- * Operates with bounded work: scans starting from oldest entries in insertion/LRU
- * order and deletes expired windows until active entries are reached or maxBatch is hit.
+ * Operates with bounded work: scans up to `maxBatch` entries and deletes any
+ * expired windows found, regardless of their position relative to active entries.
  *
  * @param now Current timestamp in milliseconds (defaults to Date.now()).
- * @param maxBatch Maximum number of expired entries to prune in one call.
+ * @param maxBatch Maximum number of entries to inspect in one call.
  * @returns Number of entries pruned.
  */
 export function pruneExpiredEntries(
@@ -73,15 +73,13 @@ export function pruneExpiredEntries(
   maxBatch: number = currentMaxMemoryEntries
 ): number {
   let pruned = 0;
+  let scanned = 0;
   for (const [key, entry] of memoryHits) {
+    if (scanned >= maxBatch) break;
+    scanned += 1;
     if (entry.reset <= now) {
       memoryHits.delete(key);
       pruned += 1;
-      if (pruned >= maxBatch) break;
-    } else {
-      // Since entries are generally ordered by expiration/usage, stop early
-      // when encountering valid active windows, bounding scan work.
-      break;
     }
   }
   return pruned;

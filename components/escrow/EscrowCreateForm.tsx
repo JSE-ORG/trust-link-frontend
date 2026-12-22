@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { EscrowCreateFormFields } from "@/components/escrow/EscrowCreateFormFields";
@@ -8,7 +8,14 @@ import { EscrowCreateFormResult } from "@/components/escrow/EscrowCreateFormResu
 import ShareModal from "@/components/escrow/ShareModal";
 import { createEscrow, type EscrowInput } from "@/lib/api";
 import { downloadQrCode } from "@/lib/utils/downloadQrCode";
-import { EscrowCreateSchema, type EscrowCreateValues, shippingOptions } from "@/lib/validations";
+import {
+  EscrowCreateSchema,
+  type EscrowCreateValues,
+  shippingOptions,
+  type ShippingWindow,
+} from "@/lib/validations";
+
+const DRAFT_STORAGE_KEY = "escrow.create.draft";
 
 export interface EscrowCreateFormProps {
   onSuccess?: (url: string) => void;
@@ -32,6 +39,38 @@ export default function EscrowCreateForm({ onSuccess, className = "", initialVal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const submittingRef = useRef(false);
   const qrRef = useRef<HTMLDivElement>(null);
+  const hasRestoredRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw && !initialValues) {
+        const parsed = JSON.parse(raw) as Partial<EscrowCreateValues>;
+        setValues({
+          itemName: typeof parsed.itemName === "string" ? parsed.itemName : "",
+          priceUSDC: typeof parsed.priceUSDC === "string" ? parsed.priceUSDC : "",
+          description: typeof parsed.description === "string" ? parsed.description : "",
+          shippingWindow: shippingOptions.includes(parsed.shippingWindow as ShippingWindow)
+            ? (parsed.shippingWindow as ShippingWindow)
+            : shippingOptions[0],
+        });
+      }
+    } catch {
+      // ignore malformed draft storage
+    } finally {
+      hasRestoredRef.current = true;
+    }
+  }, [initialValues]);
+
+  useEffect(() => {
+    if (!hasRestoredRef.current || typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(values));
+    } catch {
+      // ignore storage quota/security errors
+    }
+  }, [values]);
 
   const updateField = <K extends keyof EscrowCreateValues>(field: K, value: EscrowCreateValues[K]): void => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -84,6 +123,11 @@ export default function EscrowCreateForm({ onSuccess, className = "", initialVal
       };
       const response = await createEscrow(payload);
       if (!response.url || !/^https?:\/\//i.test(response.url)) throw new Error("The escrow service returned an invalid URL.");
+      try {
+        window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
       setResultUrl(response.url);
       setIsModalOpen(true);
       onSuccess?.(response.url);

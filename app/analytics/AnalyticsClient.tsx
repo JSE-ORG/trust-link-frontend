@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition,Suspense, useEffect, useState } from "react";
+import { startTransition, Suspense, useEffect, useMemo, useState } from "react";
 
 import { useSubscription } from "@/components/providers/SubscriptionProvider";
 import ProGate from "@/components/subscription/ProGate";
@@ -23,6 +23,14 @@ import { SESSION_KEY } from "@/lib/session";
 import type { Escrow, EscrowStatus } from "@/types";
 import { EscrowStatusConst } from "@/types";
 
+type AnalyticsTimeframe = "7d" | "30d" | "90d";
+
+const TIMEFRAME_OPTIONS: { value: AnalyticsTimeframe; label: string; days: number }[] = [
+  { value: "7d", label: "7d", days: 7 },
+  { value: "30d", label: "30d", days: 30 },
+  { value: "90d", label: "90d", days: 90 },
+];
+
 interface StatCard {
   label: string;
   value: string | number;
@@ -31,7 +39,58 @@ interface StatCard {
   color: string;
 }
 
-function computeStats(escrows: Escrow[]) {
+function buildChartBuckets(escrows: Escrow[], timeframe: AnalyticsTimeframe) {
+  const now = new Date();
+  if (timeframe === "7d") {
+    const buckets: { label: string; count: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const label = d.toLocaleString("default", { weekday: "short" });
+      const count = escrows.filter((e) => {
+        const c = new Date(e.createdAt);
+        return (
+          c.getFullYear() === d.getFullYear() &&
+          c.getMonth() === d.getMonth() &&
+          c.getDate() === d.getDate()
+        );
+      }).length;
+      buckets.push({ label, count });
+    }
+    return buckets;
+  }
+
+  if (timeframe === "30d") {
+    const buckets: { label: string; count: number }[] = [];
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const endMs = now.getTime();
+    for (let w = 4; w >= 0; w--) {
+      const bucketEnd = endMs - w * 6 * msPerDay;
+      const bucketStart = bucketEnd - 6 * msPerDay;
+      const d = new Date(bucketEnd);
+      const label = d.toLocaleString("default", { month: "short", day: "numeric" });
+      const count = escrows.filter((e) => {
+        const t = new Date(e.createdAt).getTime();
+        return t > bucketStart && t <= bucketEnd;
+      }).length;
+      buckets.push({ label, count });
+    }
+    return buckets;
+  }
+
+  const buckets: { label: string; count: number }[] = [];
+  for (let i = 2; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const label = d.toLocaleString("default", { month: "short" });
+    const count = escrows.filter((e) => {
+      const c = new Date(e.createdAt);
+      return c.getFullYear() === d.getFullYear() && c.getMonth() === d.getMonth();
+    }).length;
+    buckets.push({ label, count });
+  }
+  return buckets;
+}
+
+function computeStats(escrows: Escrow[], timeframe: AnalyticsTimeframe) {
   const total = escrows.length;
   const byStatus = escrows.reduce<Record<string, number>>((acc, e) => {
     acc[e.status] = (acc[e.status] ?? 0) + 1;
@@ -46,20 +105,7 @@ function computeStats(escrows: Escrow[]) {
   const disputeRate =
     total > 0 ? Math.round((disputed / total) * 100) : 0;
 
-  // Monthly buckets (last 6 months)
-  const now = new Date();
-  const months: { label: string; count: number }[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const label = d.toLocaleString("default", { month: "short" });
-    const count = escrows.filter((e) => {
-      const c = new Date(e.createdAt);
-      return (
-        c.getFullYear() === d.getFullYear() && c.getMonth() === d.getMonth()
-      );
-    }).length;
-    months.push({ label, count });
-  }
+  const months = buildChartBuckets(escrows, timeframe);
 
   return { total, byStatus, totalValue, completed, disputed, successRate, disputeRate, months };
 }
@@ -76,7 +122,15 @@ const STATUS_META: Record<EscrowStatus, { label: string; color: string }> = {
 };
 
 function AnalyticsContent({ escrows }: { escrows: Escrow[] }) {
-  const stats = computeStats(escrows);
+  const [timeframe, setTimeframe] = useState<AnalyticsTimeframe>("30d");
+
+  const filteredEscrows = useMemo(() => {
+    const days = TIMEFRAME_OPTIONS.find((opt) => opt.value === timeframe)?.days ?? 30;
+    const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+    return escrows.filter((e) => new Date(e.createdAt).getTime() >= cutoffMs);
+  }, [escrows, timeframe]);
+
+  const stats = computeStats(filteredEscrows, timeframe);
   const maxMonth = Math.max(...stats.months.map((m) => m.count), 1);
 
   const cards: StatCard[] = [
@@ -122,6 +176,37 @@ function AnalyticsContent({ escrows }: { escrows: Escrow[] }) {
 
   return (
     <div className="space-y-8">
+      {/* Timeframe selector */}
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+          Timeframe
+        </span>
+        <div
+          role="group"
+          aria-label="Analytics timeframe"
+          className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-950"
+        >
+          {TIMEFRAME_OPTIONS.map((opt) => {
+            const active = timeframe === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTimeframe(opt.value)}
+                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                  active
+                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
+                    : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Stat cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) => (
@@ -147,10 +232,10 @@ function AnalyticsContent({ escrows }: { escrows: Escrow[] }) {
         ))}
       </div>
 
-      {/* Monthly bar chart */}
+      {/* Bar chart */}
       <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
         <h2 className="mb-4 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-          Escrows created (last 6 months)
+          Escrows created (last {timeframe})
         </h2>
         <div className="flex items-end gap-3">
           {stats.months.map((m) => (

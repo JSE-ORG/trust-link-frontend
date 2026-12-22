@@ -18,10 +18,12 @@ interface UseVendorEscrowsOptions {
 export function useVendorEscrows({ errorMessage }: UseVendorEscrowsOptions) {
   const [escrows, setEscrows] = useState<Escrow[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const latestRequestRef = useRef(0);
 
   const loadItems = useCallback(async () => {
     const requestId = ++latestRequestRef.current;
+    setIsRefreshing(true);
     try {
       setError(null);
       const token = window.localStorage.getItem(SESSION_KEY) || undefined;
@@ -30,6 +32,10 @@ export function useVendorEscrows({ errorMessage }: UseVendorEscrowsOptions) {
     } catch (err) {
       if (requestId === latestRequestRef.current) {
         setError(err instanceof Error ? err : new Error(errorMessage));
+      }
+    } finally {
+      if (requestId === latestRequestRef.current) {
+        setIsRefreshing(false);
       }
     }
   }, [errorMessage]);
@@ -41,10 +47,23 @@ export function useVendorEscrows({ errorMessage }: UseVendorEscrowsOptions) {
     };
   }, [loadItems]);
 
+  const refetch = useCallback(() => {
+    void loadItems();
+  }, [loadItems]);
+
   const retry = useCallback(() => {
     setEscrows(null);
     void loadItems();
   }, [loadItems]);
 
-  return { escrows, setEscrows, error, setError, loadItems, retry };
+  return {
+    escrows,
+    setEscrows,
+    error,
+    setError,
+    loadItems,
+    refetch,
+    retry,
+    isRefreshing,
+  };
 }

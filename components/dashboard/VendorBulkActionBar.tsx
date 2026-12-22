@@ -27,7 +27,12 @@ export default function VendorBulkActionBar({
       className="fixed inset-x-0 bottom-6 z-40 flex justify-center px-4"
     >
       <div className="flex flex-wrap items-center justify-center gap-3 rounded-full border border-zinc-200 bg-white px-5 py-3 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-        <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+        <span
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="text-sm font-semibold text-zinc-800 dark:text-zinc-100"
+        >
           {t("dashboard.selectedCount", { count: selectedCount })}
         </span>
         <button

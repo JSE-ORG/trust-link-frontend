@@ -22,6 +22,9 @@ export type Command = {
   icon: React.ReactNode;
 };
 
+/** Window event used by external triggers (e.g. the navbar search button) to open the palette. */
+export const COMMAND_PALETTE_OPEN_EVENT = "trustlink:command-palette-open";
+
 export const COMMANDS: Command[] = [
   {
     label: "Dashboard",
@@ -109,6 +112,17 @@ export default function CommandPalette() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [closePalette, isOpen]);
 
+  // Open the palette when an external trigger (navbar search button) fires.
+  useEffect(() => {
+    const handleOpen = () => {
+      setSearch("");
+      setActiveIndex(0);
+      setIsOpen(true);
+    };
+    window.addEventListener(COMMAND_PALETTE_OPEN_EVENT, handleOpen);
+    return () => window.removeEventListener(COMMAND_PALETTE_OPEN_EVENT, handleOpen);
+  }, []);
+
   const filteredCommands = filterCommands(search);
 
   // Typing changes the filtered results, so point the active index at the
@@ -175,8 +189,14 @@ export default function CommandPalette() {
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] sm:pt-[20vh] bg-black/40 p-4 backdrop-blur-sm"
-      onClick={closePalette}
+      onClick={() => setIsOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setIsOpen(false);
+        }
+      }}
     >
       <FocusTrap
         active={isOpen}
