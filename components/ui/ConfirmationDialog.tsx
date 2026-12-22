@@ -74,8 +74,14 @@ export default function ConfirmationDialog({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 backdrop-blur-sm sm:items-center"
       onClick={onCancel}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          onCancel();
+        }
+      }}
     >
       <FocusTrap
         active={open}

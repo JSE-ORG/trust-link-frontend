@@ -129,7 +129,7 @@ describe("ConfirmationDialog (issue #69)", () => {
   });
 
   it("calls onCancel when the backdrop is clicked", async () => {
-    render(
+    const { container } = render(
       <ConfirmationDialog
         open
         title="Confirm"
@@ -137,9 +137,9 @@ describe("ConfirmationDialog (issue #69)", () => {
         onCancel={onCancel}
       />
     );
-    // The backdrop is the dialog's parent overlay.
-    const dialog = screen.getByRole("dialog");
-    await userEvent.click(dialog.parentElement as HTMLElement);
+    const backdrop = container.firstChild as HTMLElement;
+    expect(backdrop).toHaveAttribute("role", "presentation");
+    await userEvent.click(backdrop);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
