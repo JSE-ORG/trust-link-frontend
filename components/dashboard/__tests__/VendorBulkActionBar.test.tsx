@@ -43,6 +43,7 @@ describe("VendorBulkActionBar", () => {
 
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("aria-atomic", "true");
     expect(status).toHaveTextContent("1 selected");
 
     rerender(
