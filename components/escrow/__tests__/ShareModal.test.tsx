@@ -3,6 +3,33 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 
+import fr from "@/locales/fr/translation.json";
+
+const { mockLocale } = vi.hoisted(() => ({ mockLocale: { current: "en" as "en" | "fr" } }));
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, defaultOrOpts?: string | Record<string, unknown>) => {
+      if (mockLocale.current === "fr") {
+        const parts = key.split(".");
+        let current: unknown = fr;
+        for (const part of parts) {
+          current =
+            current && typeof current === "object"
+              ? (current as Record<string, unknown>)[part]
+              : undefined;
+        }
+        if (typeof current === "string") return current;
+      }
+      if (typeof defaultOrOpts === "string") return defaultOrOpts;
+      if (defaultOrOpts && typeof defaultOrOpts === "object" && typeof defaultOrOpts.defaultValue === "string") {
+        return defaultOrOpts.defaultValue;
+      }
+      return key;
+    },
+  }),
+}));
+
 vi.mock("@/components/ui/QRCodeComponent", () => ({
   default: ({ value }: { value: string }) => (
     <div data-testid="qr-code" data-value={value} />
@@ -111,8 +138,9 @@ describe("ShareModal", () => {
 
       await waitFor(() => {
         expect(openSpy).toHaveBeenCalledWith(
-          expect.stringContaining("whatsapp://send?text="),
-          "_blank"
+          expect.stringContaining("https://wa.me/?text="),
+          "_blank",
+          "noopener,noreferrer"
         );
       });
 
@@ -248,8 +276,27 @@ describe("ShareModal keyboard accessibility", () => {
     await user.keyboard(" ");
 
     expect(openWindow).toHaveBeenCalledWith(
-      expect.stringContaining("whatsapp://send?text="),
-      "_blank"
+      expect.stringContaining("https://wa.me/?text="),
+      "_blank",
+      "noopener,noreferrer"
     );
+  });
+});
+
+describe("ShareModal localization", () => {
+  afterEach(() => {
+    mockLocale.current = "en";
+  });
+
+  test("renders French translations and localized aria-labels when locale is fr", () => {
+    mockLocale.current = "fr";
+    render(<ShareModal {...defaultProps} />);
+
+    expect(screen.getByText(fr.escrow.share.title)).toBeInTheDocument();
+    expect(screen.getByText(fr.escrow.share.description)).toBeInTheDocument();
+    const copyButton = screen.getByRole("button", {
+      name: fr.escrow.share.copyAriaLabel,
+    });
+    expect(copyButton).toHaveTextContent(fr.escrow.share.copyLink);
   });
 });

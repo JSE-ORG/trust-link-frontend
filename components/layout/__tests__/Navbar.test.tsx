@@ -29,6 +29,10 @@ vi.mock("@/components/ui/ThemeToggle", () => ({
   default: () => <button type="button">Theme</button>,
 }));
 
+vi.mock("@/components/notifications/NotificationBell", () => ({
+  default: () => <button type="button">Notifications</button>,
+}));
+
 vi.mock("@/components/providers/NotificationProvider", () => ({
   useNotifications: () => ({
     notifications: [],
@@ -164,5 +168,14 @@ describe("Navbar", () => {
     expect(brand).toHaveFocus();
     expect(brand.className).toMatch(/focus-visible:ring-2/);
     expect(brand.className).toMatch(/focus-visible:ring-blue-500/);
+  });
+
+  it("keeps the brand link pointing to home from nested routes without aria-current", () => {
+    route.pathname = "/dashboard";
+    render(<Navbar />);
+
+    const brand = screen.getByRole("link", { name: "TrustLink home" });
+    expect(brand).toHaveAttribute("href", "/");
+    expect(brand).not.toHaveAttribute("aria-current");
   });
 });
