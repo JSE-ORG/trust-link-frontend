@@ -15,6 +15,30 @@ let PaymentForm: React.ComponentType<PaymentFormProps>;
 
 vi.mock("@/lib/pdf", () => ({ generateReceiptPDF: vi.fn().mockResolvedValue(undefined) }));
 
+const networkConfig = {
+  rpcUrl: "https://soroban-testnet.stellar.org",
+  networkPassphrase: "Test SDF Network ; September 2015",
+  horizonUrl: "https://horizon-testnet.stellar.org",
+  stellarExpertPrefix: "testnet",
+};
+
+const { mockUseNetwork } = vi.hoisted(() => ({
+  mockUseNetwork: vi.fn(() => ({
+    network: "testnet",
+    isTestnet: true,
+    isMainnet: false,
+    isOnline: true,
+    toggleNetwork: vi.fn(),
+    setNetwork: vi.fn(),
+    config: {
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+      horizonUrl: "https://horizon-testnet.stellar.org",
+      stellarExpertPrefix: "testnet",
+    },
+  })),
+}));
+
 // Mock dependencies
 vi.mock("@/hooks/useWallet", () => ({
   default: vi.fn(),
@@ -63,19 +87,7 @@ vi.mock("@/lib/explorer", () => ({
 }));
 
 vi.mock("@/components/providers/NetworkProvider", () => ({
-  useNetwork: vi.fn(() => ({
-    network: "testnet",
-    isTestnet: true,
-    isMainnet: false,
-    toggleNetwork: vi.fn(),
-    setNetwork: vi.fn(),
-    config: {
-      rpcUrl: "https://soroban-testnet.stellar.org",
-      networkPassphrase: "Test SDF Network ; September 2015",
-      horizonUrl: "https://horizon-testnet.stellar.org",
-      stellarExpertPrefix: "testnet",
-    },
-  })),
+  useNetwork: () => mockUseNetwork(),
   NetworkProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -115,6 +127,15 @@ describe("PaymentForm", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseNetwork.mockReturnValue({
+      network: "testnet",
+      isTestnet: true,
+      isMainnet: false,
+      isOnline: true,
+      toggleNetwork: vi.fn(),
+      setNetwork: vi.fn(),
+      config: networkConfig,
+    });
     (useWallet as unknown as Mock).mockReturnValue({ isConnected: true, status: "connected" });
   });
 
@@ -253,6 +274,59 @@ describe("PaymentForm", () => {
     expect(screen.getByText("Escrow is no longer payable")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith("Escrow is no longer payable");
     expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("disables payment and shows offline message when the network is offline", () => {
+    mockUseNetwork.mockReturnValue({
+      network: "testnet",
+      isTestnet: true,
+      isMainnet: false,
+      isOnline: false,
+      toggleNetwork: vi.fn(),
+      setNetwork: vi.fn(),
+      config: networkConfig,
+    });
+
+    render(<PaymentForm {...defaultProps} />);
+
+    expect(screen.getByText("You are offline")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Pay with Freighter/i })
+    ).toBeDisabled();
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("re-enables payment when connectivity is restored", () => {
+    mockUseNetwork.mockReturnValue({
+      network: "testnet",
+      isTestnet: true,
+      isMainnet: false,
+      isOnline: false,
+      toggleNetwork: vi.fn(),
+      setNetwork: vi.fn(),
+      config: networkConfig,
+    });
+
+    const { rerender } = render(<PaymentForm {...defaultProps} />);
+    expect(
+      screen.getByRole("button", { name: /Pay with Freighter/i })
+    ).toBeDisabled();
+
+    mockUseNetwork.mockReturnValue({
+      network: "testnet",
+      isTestnet: true,
+      isMainnet: false,
+      isOnline: true,
+      toggleNetwork: vi.fn(),
+      setNetwork: vi.fn(),
+      config: networkConfig,
+    });
+    rerender(<PaymentForm {...defaultProps} />);
+
+    expect(screen.queryByText("You are offline")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Pay with Freighter/i })
+    ).toBeEnabled();
   });
 });
 
