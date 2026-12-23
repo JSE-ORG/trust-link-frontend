@@ -109,6 +109,7 @@ export function useOnboardingWizard() {
   // Set synchronously on completion so a repeated activation before the next
   // render cannot complete onboarding twice.
   const completedRef = useRef(false);
+  const [isFinishing, setIsFinishing] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -215,7 +216,7 @@ export function useOnboardingWizard() {
    * attention instead.
    */
   const handleFinish = () => {
-    if (completedRef.current || state.completed) {
+    if (completedRef.current || state.completed || isFinishing) {
       return;
     }
 
@@ -241,6 +242,7 @@ export function useOnboardingWizard() {
     }
 
     completedRef.current = true;
+    setIsFinishing(true);
     setState((current) => ({ ...current, completed: true }));
     router.push("/dashboard");
   };
@@ -256,6 +258,7 @@ export function useOnboardingWizard() {
     saveError,
     isProfileValid,
     buttonDisabled,
+    isFinishing,
     updateField,
     goToStep,
     handleBack,
