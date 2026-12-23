@@ -162,11 +162,13 @@ export default function CommandPalette() {
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % filteredCommands.length);
+      setActiveIndex((prev) =>
+        prev < 0 ? 0 : (prev + 1) % filteredCommands.length
+      );
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActiveIndex(
-        (prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length
+      setActiveIndex((prev) =>
+        prev <= 0 ? filteredCommands.length - 1 : prev - 1
       );
     } else if (e.key === "Home") {
       e.preventDefault();
@@ -191,10 +193,10 @@ export default function CommandPalette() {
     <div
       role="presentation"
       className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] sm:pt-[20vh] bg-black/40 p-4 backdrop-blur-sm"
-      onClick={() => setIsOpen(false)}
+      onClick={closePalette}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          setIsOpen(false);
+          closePalette();
         }
       }}
     >

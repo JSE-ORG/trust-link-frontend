@@ -374,4 +374,19 @@ describe("CommandPalette shortcuts, filtering and dismissal", () => {
     expect(added.length).toBeGreaterThan(0);
     expect(added.filter((handler) => !removed.includes(handler))).toEqual([]);
   });
+
+  it("does not navigate on Enter when no commands match the filter", async () => {
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+
+    await user.keyboard("{Control>}k{/Control}");
+    const searchInput = screen.getByRole("combobox", {
+      name: "Search commands",
+    });
+    await user.type(searchInput, "nonexistent-command-query");
+    await user.keyboard("{Enter}");
+
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
 });
