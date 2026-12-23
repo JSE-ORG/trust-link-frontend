@@ -13,6 +13,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+
 import FocusTrap from "./FocusTrap";
 
 export type Command = {
@@ -143,12 +145,7 @@ export default function CommandPalette() {
   }, [activeIndex]);
 
   // Keep the background from scrolling while the palette is open.
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "auto";
-    return () => {
-      document.body.style.overflow = "auto";
-    };
-  }, [isOpen]);
+  useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;
 
@@ -162,11 +159,13 @@ export default function CommandPalette() {
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % filteredCommands.length);
+      setActiveIndex((prev) =>
+        prev < 0 ? 0 : (prev + 1) % filteredCommands.length
+      );
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActiveIndex(
-        (prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length
+      setActiveIndex((prev) =>
+        prev <= 0 ? filteredCommands.length - 1 : prev - 1
       );
     } else if (e.key === "Home") {
       e.preventDefault();
@@ -191,10 +190,10 @@ export default function CommandPalette() {
     <div
       role="presentation"
       className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] sm:pt-[20vh] bg-black/40 p-4 backdrop-blur-sm"
-      onClick={() => setIsOpen(false)}
+      onClick={closePalette}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          setIsOpen(false);
+          closePalette();
         }
       }}
     >
