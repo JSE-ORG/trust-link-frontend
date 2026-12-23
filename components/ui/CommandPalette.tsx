@@ -13,6 +13,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+
 import FocusTrap from "./FocusTrap";
 
 export type Command = {
@@ -143,12 +145,7 @@ export default function CommandPalette() {
   }, [activeIndex]);
 
   // Keep the background from scrolling while the palette is open.
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "auto";
-    return () => {
-      document.body.style.overflow = "auto";
-    };
-  }, [isOpen]);
+  useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;
 
