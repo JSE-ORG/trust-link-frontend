@@ -240,6 +240,50 @@ describe("FocusTrap component behavioral tests", () => {
     // Trigger button should receive focus back
     await waitFor(() => expect(trigger).toHaveFocus());
   });
+
+  it("does not attempt to focus a disconnected trigger element on deactivation", async () => {
+    function DisconnectedTriggerHarness() {
+      const [showTrigger, setShowTrigger] = useState(true);
+      const [active, setActive] = useState(false);
+      return (
+        <div>
+          {showTrigger && (
+            <button
+              onClick={() => {
+                setActive(true);
+                setShowTrigger(false);
+              }}
+            >
+              Ephemeral Trigger
+            </button>
+          )}
+          <FocusTrap active={active} onEscape={() => setActive(false)}>
+            <button>Modal Action</button>
+            <button onClick={() => setActive(false)}>Close</button>
+          </FocusTrap>
+        </div>
+      );
+    }
+
+    render(<DisconnectedTriggerHarness />);
+    const trigger = screen.getByRole("button", { name: "Ephemeral Trigger" });
+    const focusSpy = vi.spyOn(trigger, "focus");
+
+    trigger.focus();
+    focusSpy.mockClear();
+
+    await userEvent.click(trigger);
+    expect(
+      screen.queryByRole("button", { name: "Ephemeral Trigger" })
+    ).not.toBeInTheDocument();
+
+    const modalAction = screen.getByRole("button", { name: "Modal Action" });
+    await waitFor(() => expect(modalAction).toHaveFocus());
+
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(focusSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe("useFocusTrap hook behavioral tests", () => {
