@@ -4,6 +4,7 @@ import { axe, toHaveNoViolations } from "jest-axe";
 import React from "react";
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -373,5 +374,57 @@ describe("CommandPalette shortcuts, filtering and dismissal", () => {
 
     expect(added.length).toBeGreaterThan(0);
     expect(added.filter((handler) => !removed.includes(handler))).toEqual([]);
+  });
+
+  it("does not navigate on Enter when no commands match the filter", async () => {
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+
+    await user.keyboard("{Control>}k{/Control}");
+    const searchInput = screen.getByRole("combobox", {
+      name: "Search commands",
+    });
+    await user.type(searchInput, "nonexistent-command-query");
+    await user.keyboard("{Enter}");
+
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+describe("CommandPalette body scroll lock", () => {
+  beforeEach(() => {
+    document.body.style.overflow = "";
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    document.body.style.overflow = "";
+  });
+
+  it("locks body scroll when open and restores previous overflow on close", async () => {
+    document.body.style.overflow = "scroll";
+    const user = userEvent.setup();
+    render(<CommandPalette />);
+
+    expect(document.body.style.overflow).toBe("scroll");
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await user.keyboard("{Escape}");
+    expect(document.body.style.overflow).toBe("scroll");
+  });
+
+  it("restores previous body overflow on unmount while open", async () => {
+    document.body.style.overflow = "clip";
+    const user = userEvent.setup();
+    const { unmount } = render(<CommandPalette />);
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(document.body.style.overflow).toBe("hidden");
+
+    unmount();
+    expect(document.body.style.overflow).toBe("clip");
   });
 });

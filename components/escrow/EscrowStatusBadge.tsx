@@ -36,7 +36,7 @@ export function EscrowStatusBadge({ status, className }: EscrowStatusBadgeProps)
     variant: presentation.badgeVariant,
   };
 
-  const announcement = `Escrow status updated to: ${config.label}`;
+  const announcement = `Status updated: ${config.label}`;
 
   return (
     <Badge
