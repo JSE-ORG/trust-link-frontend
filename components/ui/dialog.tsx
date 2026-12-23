@@ -4,6 +4,8 @@ import { X } from "lucide-react";
 import * as React from "react";
 import { useEffect, useId, useState } from "react";
 
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+
 import FocusTrap from "./FocusTrap";
 
 interface DialogContextValue {
@@ -110,16 +112,7 @@ export function DialogContent({
     hasDescription,
   } = React.useContext(DialogContext);
 
-  useEffect(() => {
-    if (open) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open]);
+  useBodyScrollLock(open);
 
   if (!open) return null;
 

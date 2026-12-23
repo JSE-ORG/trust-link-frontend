@@ -78,7 +78,11 @@ export default function FocusTrap({
     // Move focus into the trap on the next tick so the DOM is fully painted.
     const frame = requestAnimationFrame(() => {
       const preferred = initialFocusRef?.current;
-      if (preferred && !preferred.hasAttribute("disabled")) {
+      if (
+        preferred &&
+        preferred.isConnected &&
+        !preferred.hasAttribute("disabled")
+      ) {
         preferred.focus();
         return;
       }
@@ -122,12 +126,16 @@ export default function FocusTrap({
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onDocumentKeyDown);
-      // Restore focus to the previously focused element when trap deactivates.
+      // Restore focus to the previously focused element when trap deactivates,
+      // provided it is still connected to the DOM.
+      const previousElement = previousFocusRef.current;
       if (
-        previousFocusRef.current instanceof HTMLElement ||
-        previousFocusRef.current instanceof SVGElement
+        previousElement &&
+        previousElement.isConnected &&
+        (previousElement instanceof HTMLElement ||
+          previousElement instanceof SVGElement)
       ) {
-        previousFocusRef.current.focus();
+        previousElement.focus();
       }
     };
   }, [active, initialFocusRef, onEscape]);
