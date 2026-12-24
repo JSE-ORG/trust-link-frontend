@@ -1,9 +1,12 @@
 "use client";
 
+import { Check, Copy } from "lucide-react";
 import Link from "next/link";
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
+import EscrowCountdown from "@/components/payment/EscrowCountdown";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import OptimizedImage from "@/components/ui/OptimizedImage";
 import { formatTimeAgo } from "@/lib/utils";
@@ -30,9 +33,26 @@ function EscrowTableRowComponent({
 }: EscrowTableRowProps) {
   const { i18n, t } = useTranslation();
   const { formatAmount } = useCurrency();
+  const [copied, setCopied] = useState(false);
 
   const isPending = escrow.status === "PENDING";
   const isFunded = escrow.status === "FUNDED";
+
+  const displayId =
+    escrow.id.length > 16 ? `${escrow.id.slice(0, 8)}…${escrow.id.slice(-4)}` : escrow.id;
+
+  const handleCopyId = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(escrow.id);
+      setCopied(true);
+      toast.success(t("dashboard.escrowIdCopied"));
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error(t("dashboard.escrowIdCopyError"));
+    }
+  };
 
   return (
     <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
@@ -68,9 +88,28 @@ function EscrowTableRowComponent({
               <span>•</span>
               <span>{t("dashboard.created", { time: formatTimeAgo(escrow.createdAt, i18n.language) })}</span>
             </div>
+            <div className="mt-1.5 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <span className="font-medium">{t("dashboard.escrowId")}:</span>
+              <span className="font-mono">{displayId}</span>
+              <button
+                type="button"
+                onClick={handleCopyId}
+                aria-label={t("dashboard.copyEscrowId")}
+                className="rounded p-0.5 text-zinc-400 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:hover:text-zinc-100 dark:focus-visible:ring-zinc-300"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {isPending && escrow.expiresAt ? (
+            <EscrowCountdown expiresAt={escrow.expiresAt} />
+          ) : null}
           <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
             {escrow.status}
           </span>

@@ -1,3 +1,4 @@
+import { FileText } from "lucide-react";
 import React, { useLayoutEffect, useRef } from "react";
 
 import { FormField } from "@/components/ui/FormField";
@@ -84,10 +85,10 @@ function ImagePreview({ file, index }: ImagePreviewProps) {
     <img
       ref={imageRef}
       alt={`Preview of ${file.name}`}
-      width={64}
-      height={64}
+      width={48}
+      height={48}
       loading="lazy"
-      className="h-16 w-16 rounded object-cover border border-zinc-200 dark:border-zinc-700"
+      className="h-12 w-12 shrink-0 rounded object-cover border border-zinc-200 dark:border-zinc-700"
       data-testid={`preview-${index}`}
     />
   );
@@ -149,7 +150,19 @@ export function DisputeStepEvidence({
                 data-testid={`file-${index}`}
                 className="flex items-center gap-3"
               >
-                {isImageFile(file) && <ImagePreview file={file} index={index} />}
+                {isImageFile(file) ? (
+                  <ImagePreview file={file} index={index} />
+                ) : (
+                  <div
+                    data-testid={`doc-icon-${index}`}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900"
+                  >
+                    <FileText
+                      className="h-6 w-6 text-zinc-500 dark:text-zinc-400"
+                      aria-hidden="true"
+                    />
+                  </div>
+                )}
                 <span>
                   {file.name} ({formatFileSize(file.size)})
                 </span>

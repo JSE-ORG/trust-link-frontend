@@ -52,6 +52,29 @@ export const DISPUTE_ERRORS = {
   agreeToTerms: "You must agree to the terms",
 } as const;
 
+export type DisputeErrorKey = keyof typeof DISPUTE_ERRORS;
+
+export type DisputeTranslator = (
+  key: string,
+  options?: Record<string, unknown>
+) => string;
+
+/**
+ * Resolves a dispute validation error message using an optional translator,
+ * falling back to the default English message in {@link DISPUTE_ERRORS}.
+ */
+export function getDisputeError(
+  key: DisputeErrorKey,
+  t?: DisputeTranslator
+): string {
+  const fallback = DISPUTE_ERRORS[key];
+  if (!t) return fallback;
+  return t(`dispute.errors.${key}`, {
+    defaultValue: fallback,
+    maxFiles: MAX_DISPUTE_FILES,
+  });
+}
+
 /** True when `type` is an accepted evidence MIME type. */
 export function isAllowedDisputeMimeType(type: string): boolean {
   return (ALLOWED_DISPUTE_MIME_TYPES as readonly string[]).includes(type);
@@ -61,60 +84,73 @@ export function isAllowedDisputeMimeType(type: string): boolean {
  * Validates a single evidence file, returning the first error message found, or
  * `null` when the file is acceptable. Shared by the schema and step validators.
  */
-export function getDisputeFileError(file: File): string | null {
+export function getDisputeFileError(
+  file: File,
+  t?: DisputeTranslator
+): string | null {
   if (file.size > MAX_DISPUTE_FILE_SIZE) {
-    return DISPUTE_ERRORS.fileTooLarge;
+    return getDisputeError("fileTooLarge", t);
   }
   if (!isAllowedDisputeMimeType(file.type)) {
-    return DISPUTE_ERRORS.fileType;
+    return getDisputeError("fileType", t);
   }
   return null;
 }
 
-const disputeFileSchema = z
-  .instanceof(File)
-  .refine(
-    (file) => file.size <= MAX_DISPUTE_FILE_SIZE,
-    DISPUTE_ERRORS.fileTooLarge
-  );
+export function createDisputeFormSchema(t?: DisputeTranslator) {
+  const disputeFileSchema = z
+    .instanceof(File)
+    .refine(
+      (file) => file.size <= MAX_DISPUTE_FILE_SIZE,
+      getDisputeError("fileTooLarge", t)
+    );
 
-export const DisputeFormSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, DISPUTE_ERRORS.nameRequired)
-      .max(DISPUTE_FIELD_LIMITS.name, DISPUTE_ERRORS.nameTooLong),
-    email: z
-      .string()
-      .trim()
-      .min(1, DISPUTE_ERRORS.emailRequired)
-      .max(DISPUTE_FIELD_LIMITS.email, DISPUTE_ERRORS.emailTooLong)
-      .regex(EMAIL_REGEX, DISPUTE_ERRORS.emailInvalid),
-    orderNumber: z
-      .string()
-      .trim()
-      .min(1, DISPUTE_ERRORS.orderNumberRequired)
-      .max(DISPUTE_FIELD_LIMITS.orderNumber, DISPUTE_ERRORS.orderNumberTooLong),
-    reason: z
-      .string()
-      .trim()
-      .min(1, DISPUTE_ERRORS.reasonRequired)
-      .max(DISPUTE_FIELD_LIMITS.reason, DISPUTE_ERRORS.reasonTooLong),
-    description: z
-      .string()
-      .trim()
-      .min(1, DISPUTE_ERRORS.descriptionRequired)
-      .min(20, DISPUTE_ERRORS.descriptionTooShort)
-      .max(DISPUTE_FIELD_LIMITS.description, DISPUTE_ERRORS.descriptionTooLong),
-    files: z
-      .array(disputeFileSchema)
-      .min(1, DISPUTE_ERRORS.filesRequired)
-      .max(MAX_DISPUTE_FILES, DISPUTE_ERRORS.filesTooMany),
-    agreeToTerms: z
-      .boolean()
-      .refine((val) => val === true, DISPUTE_ERRORS.agreeToTerms),
-  })
-  .strict();
+  return z
+    .object({
+      name: z
+        .string()
+        .trim()
+        .min(1, getDisputeError("nameRequired", t))
+        .max(DISPUTE_FIELD_LIMITS.name, getDisputeError("nameTooLong", t)),
+      email: z
+        .string()
+        .trim()
+        .min(1, getDisputeError("emailRequired", t))
+        .max(DISPUTE_FIELD_LIMITS.email, getDisputeError("emailTooLong", t))
+        .regex(EMAIL_REGEX, getDisputeError("emailInvalid", t)),
+      orderNumber: z
+        .string()
+        .trim()
+        .min(1, getDisputeError("orderNumberRequired", t))
+        .max(
+          DISPUTE_FIELD_LIMITS.orderNumber,
+          getDisputeError("orderNumberTooLong", t)
+        ),
+      reason: z
+        .string()
+        .trim()
+        .min(1, getDisputeError("reasonRequired", t))
+        .max(DISPUTE_FIELD_LIMITS.reason, getDisputeError("reasonTooLong", t)),
+      description: z
+        .string()
+        .trim()
+        .min(1, getDisputeError("descriptionRequired", t))
+        .min(20, getDisputeError("descriptionTooShort", t))
+        .max(
+          DISPUTE_FIELD_LIMITS.description,
+          getDisputeError("descriptionTooLong", t)
+        ),
+      files: z
+        .array(disputeFileSchema)
+        .min(1, getDisputeError("filesRequired", t))
+        .max(MAX_DISPUTE_FILES, getDisputeError("filesTooMany", t)),
+      agreeToTerms: z
+        .boolean()
+        .refine((val) => val === true, getDisputeError("agreeToTerms", t)),
+    })
+    .strict();
+}
+
+export const DisputeFormSchema = createDisputeFormSchema();
 
 export type DisputeFormValues = z.infer<typeof DisputeFormSchema>;

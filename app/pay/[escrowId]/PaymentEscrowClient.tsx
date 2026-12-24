@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertTriangle, Download, Loader2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,10 +14,12 @@ import TrackingTimelineSkeleton from "@/components/tracking/TrackingTimelineSkel
 import useWallet from "@/hooks/useWallet";
 import { patchBuyerContact } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
+import { generateReceiptPDF } from "@/lib/pdf";
 import { isValidContractId } from "@/lib/stellar/contract";
 import { connectFreighter, isFreighterInstalled, signTransaction } from "@/lib/stellar/freighter";
+import { type ContactErrors, validateBuyerContact } from "@/lib/validations/payment";
 import { Escrow, EscrowStatusConst } from "@/types";
-import { formatUSDC } from "@/utils/currency";
+import { type CurrencyCode, formatCurrency, formatUSDC } from "@/utils/currency";
 
 const TrackingTimeline = dynamic(
   () => import("@/components/escrow/TrackingTimeline"),
@@ -29,37 +32,25 @@ interface PaymentEscrowClientProps {
 }
 
 const PLATFORM_FEE_PERCENT = 1.5;
-
-
-
-interface ContactErrors {
-  base?: string;
-  email?: string;
-  phone?: string;
-}
-
-function validateContact(t: (key: string) => string, email: string, phone: string): ContactErrors {
-  const errors: ContactErrors = {};
-  const e = email.trim();
-  const p = phone.trim();
-
-  if (!e && !p) {
-    errors.base = t("payment.contactErrorBase");
-    return errors;
-  }
-  if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) {
-    errors.email = t("payment.contactErrorEmail");
-  }
-  if (p && !/^\+[1-9]\d{1,14}$/.test(p)) {
-    errors.phone = t("payment.contactErrorPhone");
-  }
-  return errors;
-}
+const DISPLAY_CURRENCIES: Exclude<CurrencyCode, "USDC">[] = [
+  "USD",
+  "EUR",
+  "NGN",
+  "GBP",
+];
 
 export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientProps) {
   const { t } = useTranslation();
+  const [previewCurrency, setPreviewCurrency] =
+    useState<Exclude<CurrencyCode, "USDC">>("USD");
   const { connect, isLoading, publicKey } = useWallet();
-  const { config, network } = useNetwork();
+  const { config, network, setNetwork } = useNetwork();
+  const expectedNetwork: "testnet" | "mainnet" =
+    process.env.NEXT_PUBLIC_STELLAR_NETWORK === "mainnet" ||
+    process.env.NEXT_PUBLIC_STELLAR_NETWORK === "public"
+      ? "mainnet"
+      : "testnet";
+  const isNetworkMismatch = network !== expectedNetwork;
   const [error, setError] = useState<string | null>(null);
   const [isPaying, setIsPaying] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -69,7 +60,9 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
   const [emailReceipt, setEmailReceipt] = useState(true);
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
   const [hasExpired, setHasExpired] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [paymentStage, setPaymentStage] = useState<"idle" | "authenticating" | "submitting" | "settled">("idle");
+  const [isDownloading, setIsDownloading] = useState(false);
 
   const amount = escrow.amount;
   const fee = useMemo(() => Number(((amount * PLATFORM_FEE_PERCENT) / 100).toFixed(2)), [amount]);
@@ -97,6 +90,32 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
 
   const handleExpire = useCallback(() => setHasExpired(true), []);
 
+  const handleDownloadReceipt = async () => {
+    if (!txHash || isDownloading) return;
+
+    setIsDownloading(true);
+    try {
+      await generateReceiptPDF(
+        {
+          escrowId,
+          itemName: escrow.item,
+          amount,
+          protocolFee: fee,
+          total,
+          buyerContact: [email.trim(), phone.trim()].filter(Boolean).join(" / "),
+          txHash,
+        },
+        `receipt-${escrowId}.pdf`
+      );
+      toast.success("Receipt download started");
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Failed to generate receipt";
+      toast.error(message);
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   const handlePayNow = async () => {
     // Recheck the deadline at invocation: the countdown may not have ticked yet.
     if (!isPayable) return;
@@ -109,7 +128,7 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
     setSuccess(null);
     setTxHash(null);
 
-    const errors = validateContact(t, email, phone);
+    const errors = validateBuyerContact({ email, phone }, t);
     if (Object.keys(errors).length > 0) {
       setContactErrors(errors);
       if (errors.email || errors.base) {
@@ -172,12 +191,61 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
     }
   };
 
+  const handleDownloadReceipt = async () => {
+    if (!txHash) return;
+    try {
+      setIsDownloading(true);
+      await generateReceiptPDF(
+        {
+          escrowId,
+          itemName: escrow.item,
+          amount,
+          protocolFee: fee,
+          total,
+          txHash,
+        },
+        `receipt-${escrowId}.pdf`
+      );
+      toast.success("Receipt downloaded");
+    } catch (caught) {
+      console.error("Receipt download failed:", caught);
+      toast.error("Failed to generate receipt");
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   return (
     <section className="space-y-6 rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
       <header>
         <h1 className="text-3xl font-semibold text-zinc-950 dark:text-zinc-100">{t("payment.completeTitle")}</h1>
         <p className="mt-1 text-sm text-zinc-500">{t("payment.escrowIdPrefix", { id: escrowId })}</p>
       </header>
+
+      {isNetworkMismatch ? (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              aria-hidden="true"
+            />
+            <span>
+              Network mismatch: currently connected to <strong>{network}</strong>, but this escrow requires{" "}
+              <strong>{expectedNetwork}</strong>.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNetwork(expectedNetwork)}
+            className="shrink-0 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+          >
+            Switch Network
+          </button>
+        </div>
+      ) : null}
 
       {escrow.expiresAt && (escrow.status === EscrowStatusConst.PENDING || escrow.status === EscrowStatusConst.EXPIRED) && (
         <EscrowCountdown
@@ -221,9 +289,67 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-2 dark:border-zinc-800">
             <dt className="font-semibold text-zinc-900 dark:text-zinc-100">{t("payment.total")}</dt>
-            <dd className="font-semibold text-zinc-900 dark:text-zinc-100">{formatUSDC(total)}</dd>
+            <dd className="text-right font-semibold text-zinc-900 dark:text-zinc-100">
+              <span>{formatUSDC(total)}</span>
+              <div className="mt-1 flex items-center justify-end gap-2 text-xs font-normal text-zinc-500 dark:text-zinc-400">
+                <span
+                  aria-label={`Approximate equivalent in ${previewCurrency}: ${formatCurrency(total, previewCurrency)} ${previewCurrency}`}
+                >
+                  ≈ {formatCurrency(total, previewCurrency)} {previewCurrency}
+                </span>
+                <select
+                  aria-label="Preview currency"
+                  value={previewCurrency}
+                  onChange={(e) =>
+                    setPreviewCurrency(
+                      e.target.value as Exclude<CurrencyCode, "USDC">
+                    )
+                  }
+                  className="rounded-md border border-zinc-300 bg-white px-1.5 py-0.5 text-xs text-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:focus-visible:ring-zinc-300"
+                >
+                  {DISPLAY_CURRENCIES.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </dd>
           </div>
+          <p
+            role="note"
+            title="Approximate conversion for display only. Settlement occurs on-chain in USDC."
+            className="text-right text-xs text-zinc-500 dark:text-zinc-400"
+          >
+            Approximate estimate for display only — settlement occurs on-chain in USDC.
+          </p>
         </dl>
+        <div className="mt-4 space-y-1 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              {t("payment.fiatPreviewLabel")}
+            </span>
+            <label className="flex items-center gap-2">
+              <span className="sr-only">{t("payment.previewCurrency")}</span>
+              <select
+                value={previewCurrency}
+                onChange={(e) => setPreviewCurrency(e.target.value as CurrencyCode)}
+                className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
+              >
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+                <option value="GBP">GBP</option>
+                <option value="NGN">NGN</option>
+              </select>
+            </label>
+          </div>
+          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            ≈ {formatCurrency(total, previewCurrency)}
+          </p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            {t("payment.fiatPreviewDisclaimer")}
+          </p>
+        </div>
       </div>
 
       {contractAddress ? (
@@ -357,9 +483,53 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
         <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
           <p className="font-medium">{t("payment.confirmationTitle") || "Payment successful"}</p>
           {txHash ? (
-            <p className="mt-1 break-all font-mono text-xs">
-              {txHash}
-            </p>
+            <>
+              <p className="mt-1 break-all font-mono text-xs">
+                {txHash}
+              </p>
+              {paymentStage === "settled" ? (
+                <button
+                  type="button"
+                  onClick={handleDownloadReceipt}
+                  disabled={isDownloading}
+                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-medium text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
+                >
+                  {isDownloading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span aria-live="polite">Preparing receipt...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4" />
+                      Download Receipt PDF
+                    </>
+                  )}
+                </button>
+              ) : null}
+            </>
+          ) : null}
+          {paymentStage === "settled" && txHash ? (
+            <button
+              type="button"
+              onClick={handleDownloadReceipt}
+              disabled={isDownloading}
+              aria-disabled={isDownloading}
+              data-testid="download-receipt-btn"
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-400 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
+            >
+              {isDownloading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span aria-live="polite">Preparing receipt...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download Receipt PDF
+                </>
+              )}
+            </button>
           ) : null}
         </div>
       ) : null}

@@ -14,6 +14,16 @@ type ProfileValues = LocalVendorProfile;
 
 type ProfileErrors = Partial<Record<keyof ProfileValues, string>>;
 
+const BIO_MAX_LENGTH = 300;
+const BIO_WARN_THRESHOLD = 250;
+
+function normalizeWebsiteUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^[a-z][a-z0-9+.-]*:(?!\d+(?:\/|$))/i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 function describeStorageError(err: unknown): string {
   const name = err instanceof Error || err instanceof DOMException ? err.name : "";
   if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") {
@@ -55,10 +65,20 @@ export default function ProfileSettingsClient() {
     if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) {
       errs.email = "Enter a valid email address.";
     }
+    if (v.bio.length > BIO_MAX_LENGTH) {
+      errs.bio = `Bio must be ${BIO_MAX_LENGTH} characters or fewer.`;
+    }
     if (v.website.trim()) {
+      const normalized = normalizeWebsiteUrl(v.website);
       try {
-        const url = new URL(v.website);
-        if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid protocol");
+        const url = new URL(normalized);
+        if (
+          !["http:", "https:"].includes(url.protocol) ||
+          !url.hostname ||
+          (url.hostname !== "localhost" && !url.hostname.includes("."))
+        ) {
+          throw new Error("Invalid protocol or hostname");
+        }
       } catch {
         errs.website = "Enter a valid http or https website URL.";
       }
@@ -89,8 +109,13 @@ export default function ProfileSettingsClient() {
     setSubmissionError(null);
     setIsSaving(true);
     setSaved(false);
+    const normalizedValues: ProfileValues = {
+      ...values,
+      website: normalizeWebsiteUrl(values.website),
+    };
+    setValues(normalizedValues);
     try {
-      saveLocalProfile(values);
+      saveLocalProfile(normalizedValues);
       setSaveError(null);
       setSaved(true);
     } catch (err) {
@@ -216,15 +241,31 @@ export default function ProfileSettingsClient() {
                 value={values.bio}
                 onChange={(e) => updateField("bio", e.target.value)}
                 aria-invalid={Boolean(errors.bio)}
-                aria-describedby={errors.bio ? "bio-error" : undefined}
+                aria-describedby={errors.bio ? "bio-error bio-counter" : "bio-counter"}
                 className="w-full resize-none rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-sm text-zinc-950 outline-none focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus-visible:ring-zinc-300"
                 placeholder="We sell quality goods via secure escrow."
               />
-              {errors.bio && (
-                <p id="bio-error" role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
-                  {errors.bio}
+              <div className="mt-1 flex items-center justify-between gap-2">
+                {errors.bio ? (
+                  <p id="bio-error" role="alert" className="text-xs text-red-600 dark:text-red-400">
+                    {errors.bio}
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <p
+                  id="bio-counter"
+                  className={`text-xs ${
+                    values.bio.length > BIO_MAX_LENGTH
+                      ? "font-medium text-red-600 dark:text-red-400"
+                      : values.bio.length >= BIO_WARN_THRESHOLD
+                        ? "font-medium text-amber-600 dark:text-amber-400"
+                        : "text-zinc-500 dark:text-zinc-400"
+                  }`}
+                >
+                  {values.bio.length} / {BIO_MAX_LENGTH}
                 </p>
-              )}
+              </div>
             </div>
             {([{ field: "website", label: "Website" }, { field: "shippingLocations", label: "Shipping Locations" }] as const).map(({ field, label }) => (
               <div key={field}>

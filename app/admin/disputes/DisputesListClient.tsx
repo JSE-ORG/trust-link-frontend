@@ -1,6 +1,6 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -64,6 +64,26 @@ function isValidStatusFilter(value: string | null): value is StatusFilter {
   return value === "all" || value === "open" || value === "resolved";
 }
 
+function matchesSearchQuery(dispute: Dispute, rawQuery: string): boolean {
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) return true;
+
+  const extra = dispute as Dispute & {
+    claimantName?: string;
+    claimantEmail?: string;
+  };
+  const candidates = [
+    dispute.id,
+    dispute.escrowId,
+    dispute.escrow?.id,
+    dispute.buyerId,
+    dispute.escrow?.buyerId,
+    extra.claimantName,
+    extra.claimantEmail,
+  ];
+  return candidates.some((val) => val?.toLowerCase().includes(query));
+}
+
 function DisputesListSkeleton() {
   return (
     <div className="space-y-4" role="status" aria-live="polite" aria-label="Loading disputes">
@@ -114,6 +134,7 @@ export function DisputesListClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sortField, setSortField] = useState<SortField>("date");
+  const [searchQuery, setSearchQuery] = useState("");
   const [disputes, setDisputes] = useState<Dispute[]>([]);
 
   const queryStatus = searchParams?.get("status")?.toLowerCase() ?? null;
@@ -161,14 +182,14 @@ export function DisputesListClient() {
   }, [disputes]);
 
   const filteredDisputes = useMemo(() => {
-    if (statusFilter === "open") {
-      return disputes.filter((d) => d.status.toLowerCase() !== "resolved");
-    }
-    if (statusFilter === "resolved") {
-      return disputes.filter((d) => d.status.toLowerCase() === "resolved");
-    }
-    return disputes;
-  }, [disputes, statusFilter]);
+    const byStatus =
+      statusFilter === "open"
+        ? disputes.filter((d) => d.status.toLowerCase() !== "resolved")
+        : statusFilter === "resolved"
+          ? disputes.filter((d) => d.status.toLowerCase() === "resolved")
+          : disputes;
+    return byStatus.filter((d) => matchesSearchQuery(d, searchQuery));
+  }, [disputes, statusFilter, searchQuery]);
 
   const sortedDisputes = useMemo(
     () => sortDisputes(filteredDisputes, sortField),
@@ -227,6 +248,31 @@ export function DisputesListClient() {
     toast.success("Dispute logs exported successfully.");
   };
 
+  const handleExportJson = () => {
+    if (sortedDisputes.length === 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = sortedDisputes.map((dispute) => ({
+      id: dispute.id ?? "",
+      escrowId: dispute.escrowId ?? dispute.escrow?.id ?? "",
+      status: dispute.status ?? "",
+      reason: dispute.reason ?? "",
+      timestamp: dispute.createdAt ?? "",
+    }));
+    const blob = new Blob([JSON.stringify(rows, null, 2)], {
+      type: "application/json;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `trustlink-disputes-${today}.json`;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Dispute logs exported successfully.");
+  };
+
   return (
     <section 
       className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
@@ -252,6 +298,18 @@ export function DisputesListClient() {
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>Export Disputes</span>
           </button>
+          <button
+            type="button"
+            id="export-disputes-json-button"
+            data-testid="export-disputes-json-button"
+            aria-label="Export JSON"
+            onClick={handleExportJson}
+            disabled={isLoading || sortedDisputes.length === 0}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-300"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Export JSON</span>
+          </button>
           <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
             Sort by
             <select
@@ -267,6 +325,33 @@ export function DisputesListClient() {
           </label>
         </div>
       </header>
+
+      <div className="mb-4">
+        <div className="relative w-full sm:max-w-md">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by dispute ID, escrow ID, or claimant..."
+            aria-label="Search disputes by ID, escrow ID, or claimant"
+            className="w-full rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-9 text-sm text-zinc-900 outline-none transition focus:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear dispute search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
 
       <div className="mb-6 border-b border-zinc-200 dark:border-zinc-800">
         <div
@@ -389,9 +474,9 @@ export function DisputesListClient() {
                 </Link>
               </div>
             </article>
-          ))}
-        </div>
-      ) : null}
+            ))}
+          </div>
+        ) : null}
       </div>
     </section>
   );

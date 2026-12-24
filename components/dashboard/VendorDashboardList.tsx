@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import FetchErrorState, {
@@ -31,6 +32,10 @@ import VendorStatusTabs from "./VendorStatusTabs";
 export interface VendorDashboardListProps {
   /** Indicates if the list is currently loading data. Defaults to false. */
   loading?: boolean;
+  /** Incrementing counter that triggers a background refetch when changed. */
+  refreshSignal?: number;
+  /** Notifies parent when background refresh starts or finishes. */
+  onRefreshStateChange?: (isRefreshing: boolean) => void;
 }
 
 /**
@@ -46,11 +51,25 @@ export interface VendorDashboardListProps {
  */
 export default function VendorDashboardList({
   loading = false,
+  refreshSignal = 0,
+  onRefreshStateChange,
 }: VendorDashboardListProps) {
   const { t } = useTranslation();
 
-  const { escrows, setEscrows, error, loadItems, retry } =
+  const { escrows, setEscrows, error, loadItems, refetch, retry, isRefreshing } =
     useVendorEscrows({ errorMessage: t("dashboard.loadEscrowsError") });
+  const prevRefreshSignal = useRef(refreshSignal);
+
+  useEffect(() => {
+    if (refreshSignal !== prevRefreshSignal.current) {
+      prevRefreshSignal.current = refreshSignal;
+      refetch();
+    }
+  }, [refreshSignal, refetch]);
+
+  useEffect(() => {
+    onRefreshStateChange?.(isRefreshing);
+  }, [isRefreshing, onRefreshStateChange]);
   const filters = useEscrowFilters(escrows);
   const selection = useEscrowSelection(filters.filteredEscrows);
   const [viewMode, setViewMode] = useViewModePreference();
@@ -143,7 +162,12 @@ export default function VendorDashboardList({
           selectedCount={selection.selectedCount}
         />
       ) : (
-        <VendorEscrowTable {...sharedListProps} />
+        <VendorEscrowTable
+          {...sharedListProps}
+          sortKey={filters.sortKey}
+          sortDir={filters.sortDir}
+          onSortToggle={filters.toggleSort}
+        />
       )}
 
       {hasFilteredResults && filters.totalPages > 1 && (

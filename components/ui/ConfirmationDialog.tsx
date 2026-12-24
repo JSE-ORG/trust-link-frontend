@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { type ReactNode, useId, useRef } from "react";
 
 import FocusTrap from "./FocusTrap";
@@ -23,6 +24,8 @@ export interface ConfirmationDialogProps {
   variant?: "default" | "danger";
   /** Disables the confirm button and shows a pending label. */
   loading?: boolean;
+  /** Disables action buttons and shows a loading spinner on the confirm button. */
+  isLoading?: boolean;
   /**
    * Which button receives initial focus when opened.
    * Defaults to "confirm". Use "cancel" for high-risk or irreversible actions
@@ -57,8 +60,10 @@ export default function ConfirmationDialog({
   onCancel,
   variant = "default",
   loading = false,
+  isLoading = false,
   initialFocus = "confirm",
 }: ConfirmationDialogProps) {
+  const isPending = Boolean(isLoading || loading);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -69,8 +74,14 @@ export default function ConfirmationDialog({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 backdrop-blur-sm sm:items-center"
       onClick={onCancel}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          onCancel();
+        }
+      }}
     >
       <FocusTrap
         active={open}
@@ -106,7 +117,7 @@ export default function ConfirmationDialog({
               ref={cancelRef}
               type="button"
               onClick={onCancel}
-              disabled={loading}
+              disabled={isPending}
               className="rounded-3xl border border-zinc-300 px-4 py-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
             >
               {cancelLabel}
@@ -115,10 +126,13 @@ export default function ConfirmationDialog({
               ref={confirmRef}
               type="button"
               onClick={onConfirm}
-              disabled={loading}
-              className={`rounded-3xl px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${confirmVariantClasses[variant]}`}
+              disabled={isPending}
+              className={`inline-flex items-center justify-center gap-2 rounded-3xl px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${confirmVariantClasses[variant]}`}
             >
-              {loading ? "Please wait..." : confirmLabel}
+              {isPending && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              )}
+              {isPending ? "Please wait..." : confirmLabel}
             </button>
           </div>
         </div>

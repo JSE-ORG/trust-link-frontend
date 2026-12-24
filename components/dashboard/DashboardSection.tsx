@@ -5,12 +5,22 @@ import { useTranslation } from "react-i18next";
 import DashboardAnalyticsSummary from "@/components/dashboard/DashboardAnalyticsSummary";
 import VendorDashboardList from "@/components/dashboard/VendorDashboardList";
 
+export interface DashboardSectionProps {
+  /** Incrementing counter forwarded to VendorDashboardList to trigger a refetch. */
+  refreshSignal?: number;
+  /** Notifies parent when escrow refresh state changes. */
+  onRefreshStateChange?: (isRefreshing: boolean) => void;
+}
+
 /**
  * Renders the main dashboard section displaying analytics and escrows.
  *
  * @returns {React.ReactElement} The dashboard section component.
  */
-export default function DashboardSection() {
+export default function DashboardSection({
+  refreshSignal,
+  onRefreshStateChange,
+}: DashboardSectionProps = {}) {
   const { t } = useTranslation();
 
   return (
@@ -32,7 +42,10 @@ export default function DashboardSection() {
             {t("dashboard.yourEscrowsDescription")}
           </p>
         </div>
-        <VendorDashboardList />
+        <VendorDashboardList
+          refreshSignal={refreshSignal}
+          onRefreshStateChange={onRefreshStateChange}
+        />
       </div>
     </section>
   );

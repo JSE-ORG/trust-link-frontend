@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, ChevronUp } from "lucide-react";
 import Link from "next/link";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +9,7 @@ import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { formatTimeAgo } from "@/lib/utils";
 import type { Escrow } from "@/types";
 
+import type { EscrowSortDir, EscrowSortKey } from "./useEscrowFilters";
 import { CHECKBOX_CLASS } from "./vendorListShared";
 
 interface VendorEscrowTableProps {
@@ -20,11 +22,15 @@ interface VendorEscrowTableProps {
   areAllFilteredSelected: boolean;
   onToggleSelectAll: () => void;
   selectAllDisabled: boolean;
+  sortKey: EscrowSortKey | null;
+  sortDir: EscrowSortDir;
+  onSortToggle: (key: EscrowSortKey) => void;
 }
 
 /**
  * Table presentation of the paginated escrows, including the header
  * "select all" checkbox and per-row view / cancel / mark-shipped actions.
+ * Amount and Created headers are sortable and expose `aria-sort`.
  */
 export default function VendorEscrowTable({
   paginatedEscrows,
@@ -36,9 +42,34 @@ export default function VendorEscrowTable({
   areAllFilteredSelected,
   onToggleSelectAll,
   selectAllDisabled,
+  sortKey,
+  sortDir,
+  onSortToggle,
 }: VendorEscrowTableProps) {
   const { t, i18n } = useTranslation();
   const { formatAmount } = useCurrency();
+
+  const ariaSortFor = (key: EscrowSortKey): "ascending" | "descending" | "none" =>
+    sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none";
+
+  const sortableHeader = (key: EscrowSortKey, label: string) => (
+    <th aria-sort={ariaSortFor(key)} className="px-4 py-3 whitespace-nowrap">
+      <button
+        type="button"
+        onClick={() => onSortToggle(key)}
+        aria-label={`Sort by ${label}`}
+        className="inline-flex items-center gap-1 text-inherit transition-colors hover:text-zinc-700 dark:hover:text-zinc-200"
+      >
+        {label}
+        {sortKey === key &&
+          (sortDir === "asc" ? (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          ))}
+      </button>
+    </th>
+  );
 
   return (
     <div className="overflow-x-auto -mx-4 sm:mx-0">
@@ -60,9 +91,9 @@ export default function VendorEscrowTable({
               </th>
               <th className="px-4 py-3 whitespace-nowrap">{t("dashboard.tableHeaders.item") || "Item"}</th>
               <th className="px-4 py-3 whitespace-nowrap">{t("dashboard.tableHeaders.buyer") || "Buyer"}</th>
-              <th className="px-4 py-3 whitespace-nowrap">{t("dashboard.tableHeaders.amount") || "Amount"}</th>
+              {sortableHeader("amount", t("dashboard.tableHeaders.amount") || "Amount")}
               <th className="px-4 py-3 whitespace-nowrap">{t("dashboard.tableHeaders.status") || "Status"}</th>
-              <th className="px-4 py-3 whitespace-nowrap">{t("dashboard.tableHeaders.created") || "Created"}</th>
+              {sortableHeader("createdAt", t("dashboard.tableHeaders.created") || "Created")}
               <th className="px-4 py-3 whitespace-nowrap text-right">{t("dashboard.tableHeaders.actions") || "Actions"}</th>
             </tr>
           </thead>

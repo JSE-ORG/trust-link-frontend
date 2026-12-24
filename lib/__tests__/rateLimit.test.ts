@@ -407,4 +407,29 @@ describe("bounded in-memory rate-limit fallback map", () => {
     expect(pruned).toBe(50);
     expect(__getRateLimitMemorySize()).toBe(0);
   });
+
+  it("prunes expired entries even when active entries precede them", async () => {
+    vi.useFakeTimers();
+
+    await checkRateLimit("active-long-window", 1, 60_000);
+    for (let i = 0; i < 10; i++) {
+      await checkRateLimit(`short-window-${i}`, 1, 1_000);
+    }
+
+    vi.advanceTimersByTime(2_000);
+
+    expect(pruneExpiredEntries(Date.now())).toBe(10);
+    expect(__getRateLimitMemorySize()).toBe(1);
+  });
+
+  it("keeps memory bounded with the default cap under 6,000 unique keys", async () => {
+    vi.useFakeTimers();
+
+    for (let i = 0; i < 6_000; i++) {
+      await checkRateLimit(`default-cap-${i}`, 10, 10_000);
+    }
+
+    expect(__getRateLimitMemorySize()).toBeLessThanOrEqual(MAX_MEMORY_ENTRIES);
+    expect(MAX_MEMORY_ENTRIES).toBe(5_000);
+  });
 });

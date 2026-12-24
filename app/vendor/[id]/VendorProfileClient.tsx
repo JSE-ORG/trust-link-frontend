@@ -4,12 +4,14 @@ import {
   ArrowLeft,
   Globe,
   Package,
+  Share2,
   ShieldCheck,
   Star,
   Truck,
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import { formatTimeAgo } from "@/lib/utils";
 import { parseShippingLocations, safeWebsiteUrl } from "@/lib/vendorProfile";
@@ -47,6 +49,30 @@ export default function VendorProfileClient({
     vendor.successfulEscrows !== undefined ||
     vendor.disputeRate !== undefined;
 
+  const handleShare = async () => {
+    const url = window.location.href;
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title: vendor.shopName, url });
+        toast.success("Storefront link shared.");
+        return;
+      } catch (err) {
+        // A cancelled native share sheet should not fall through to the clipboard.
+        if (err instanceof Error && err.name === "AbortError") return;
+        // Otherwise fall back to copying the link below.
+      }
+    }
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(url);
+      toast.success("Storefront link copied to clipboard.");
+    } catch {
+      toast.error("Unable to copy the storefront link.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-zinc-50 p-6 pb-24 dark:bg-black">
       <div className="mx-auto max-w-4xl space-y-6">
@@ -61,6 +87,14 @@ export default function VendorProfileClient({
           <h1 className="text-2xl font-semibold text-zinc-900 dark:text-white">
             Vendor Profile
           </h1>
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="ml-auto inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 shadow-sm transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            <Share2 className="h-4 w-4" aria-hidden="true" />
+            Share Storefront
+          </button>
         </div>
 
         {/* Shop details */}

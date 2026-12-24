@@ -83,4 +83,70 @@ describe("Breadcrumb", () => {
 
     expect(crumbs[2].querySelector('[aria-current="page"]')).not.toBeNull();
   });
+
+  it("opens external breadcrumb links safely in a new tab", () => {
+    render(
+      <Breadcrumb
+        items={[
+          { label: "External", href: "https://example.com/docs" },
+          { label: "Current" },
+        ]}
+      />
+    );
+
+    const link = screen.getByRole("link", { name: "External" });
+    expect(link).toHaveAttribute("href", "https://example.com/docs");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("renders BreadcrumbList JSON-LD with positions, names, and absolute URLs", () => {
+    render(<Breadcrumb items={items} />);
+
+    const jsonLd = document.querySelector('script[type="application/ld+json"]');
+    expect(jsonLd).not.toBeNull();
+    expect(JSON.parse(jsonLd?.textContent ?? "")).toEqual({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home",
+          item: "https://trustlink.app/",
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Track Order",
+          item: "https://trustlink.app/tracking",
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: "Order esc_12345678901234567890",
+        },
+      ],
+    });
+  });
+
+  it("does not render JSON-LD when there are no breadcrumb items", () => {
+    render(<Breadcrumb items={[]} />);
+
+    expect(
+      document.querySelector('script[type="application/ld+json"]')
+    ).toBeNull();
+  });
+
+  it("escapes script-closing characters in breadcrumb labels", () => {
+    render(
+      <Breadcrumb items={[{ label: "</script><script>alert(1)</script>" }]} />
+    );
+
+    const jsonLd = document.querySelector('script[type="application/ld+json"]');
+    expect(jsonLd?.textContent).not.toContain("</script>");
+    expect(JSON.parse(jsonLd?.textContent ?? "").itemListElement[0].name).toBe(
+      "</script><script>alert(1)</script>"
+    );
+  });
 });

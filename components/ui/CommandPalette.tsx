@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
 import {
@@ -12,7 +11,9 @@ import {
   User,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 import FocusTrap from "./FocusTrap";
 
@@ -22,6 +23,9 @@ export type Command = {
   description?: string;
   icon: React.ReactNode;
 };
+
+/** Window event used by external triggers (e.g. the navbar search button) to open the palette. */
+export const COMMAND_PALETTE_OPEN_EVENT = "trustlink:command-palette-open";
 
 export const COMMANDS: Command[] = [
   {
@@ -55,9 +59,9 @@ export const COMMANDS: Command[] = [
     icon: <Truck className="h-5 w-5" />,
   },
   {
-    label: "Dispute Guide",
-    route: "/docs",
-    description: "Learn how dispute resolution works",
+    label: "Disputes",
+    route: "/admin/disputes",
+    description: "View and manage escrow disputes",
     icon: <AlertCircle className="h-5 w-5" />,
   },
   {
@@ -86,19 +90,39 @@ export default function CommandPalette() {
   const listboxId = useId();
   const titleId = useId();
 
+  const closePalette = useCallback(() => {
+    setIsOpen(false);
+    setSearch("");
+    setActiveIndex(0);
+  }, []);
+
   // Toggle Command Palette with keyboard shortcut (Cmd+K / Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        // Start every open (and close) from a clean list.
-        setSearch("");
-        setActiveIndex(0);
-        setIsOpen((open) => !open);
+        if (isOpen) {
+          closePalette();
+        } else {
+          setSearch("");
+          setActiveIndex(0);
+          setIsOpen(true);
+        }
       }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [closePalette, isOpen]);
+
+  // Open the palette when an external trigger (navbar search button) fires.
+  useEffect(() => {
+    const handleOpen = () => {
+      setSearch("");
+      setActiveIndex(0);
+      setIsOpen(true);
+    };
+    window.addEventListener(COMMAND_PALETTE_OPEN_EVENT, handleOpen);
+    return () => window.removeEventListener(COMMAND_PALETTE_OPEN_EVENT, handleOpen);
   }, []);
 
   const filteredCommands = filterCommands(search);
@@ -120,18 +144,13 @@ export default function CommandPalette() {
     }
   }, [activeIndex]);
 
-  // Body scroll lock while the palette is open
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "auto";
-    return () => {
-      document.body.style.overflow = "auto";
-    };
-  }, [isOpen]);
+  // Keep the background from scrolling while the palette is open.
+  useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;
 
   const handleSelect = (route: string) => {
-    setIsOpen(false);
+    closePalette();
     router.push(route);
   };
 
@@ -140,11 +159,13 @@ export default function CommandPalette() {
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % filteredCommands.length);
+      setActiveIndex((prev) =>
+        prev < 0 ? 0 : (prev + 1) % filteredCommands.length
+      );
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActiveIndex(
-        (prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length
+      setActiveIndex((prev) =>
+        prev <= 0 ? filteredCommands.length - 1 : prev - 1
       );
     } else if (e.key === "Home") {
       e.preventDefault();
@@ -167,12 +188,18 @@ export default function CommandPalette() {
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] sm:pt-[20vh] bg-black/40 p-4 backdrop-blur-sm"
-      onClick={() => setIsOpen(false)}
+      onClick={closePalette}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          closePalette();
+        }
+      }}
     >
       <FocusTrap
         active={isOpen}
-        onEscape={() => setIsOpen(false)}
+        onEscape={closePalette}
         initialFocusRef={inputRef}
       >
         <div

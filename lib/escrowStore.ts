@@ -5,6 +5,7 @@ export type EscrowItem = {
   status: string;
   trackingId?: string;
   carrier?: string;
+  updatedAt?: string;
 };
 
 const escrowItems: EscrowItem[] = [
@@ -55,8 +56,9 @@ export function shipEscrow(
     throw new Error("Escrow item not found.");
   }
 
-  item.trackingId = trackingId;
-  item.carrier = carrier;
+  item.trackingId = trackingId.trim();
+  item.carrier = carrier.trim() || "Other";
   item.status = "Shipped";
+  item.updatedAt = new Date().toISOString();
   return item;
 }

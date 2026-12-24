@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe, toHaveNoViolations } from "jest-axe";
 import React, { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   Dialog,
@@ -112,7 +112,7 @@ describe("Dialog accessibility and keyboard behavior", () => {
     expect(document.activeElement).toBe(actionBtn);
 
     // Tab wraps to the first focusable element (close button)
-    await user.tab();
+    fireEvent.keyDown(actionBtn, { key: "Tab" });
     expect(document.activeElement).toBe(closeBtn);
 
     // Tab moves to input
@@ -121,7 +121,7 @@ describe("Dialog accessibility and keyboard behavior", () => {
 
     // Shift+Tab from close button wraps to last element (action button)
     closeBtn.focus();
-    await user.tab({ shift: true });
+    fireEvent.keyDown(closeBtn, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(actionBtn);
   });
 
@@ -132,5 +132,39 @@ describe("Dialog accessibility and keyboard behavior", () => {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(results).toHaveNoViolations();
+  });
+});
+
+describe("Dialog body scroll lock", () => {
+  beforeEach(() => {
+    document.body.style.overflow = "";
+  });
+
+  afterEach(() => {
+    document.body.style.overflow = "";
+  });
+
+  it("locks body scroll when open and restores previous overflow on close", async () => {
+    document.body.style.overflow = "scroll";
+    const user = userEvent.setup();
+    render(<TestDialogHarness initialOpen={false} />);
+
+    expect(document.body.style.overflow).toBe("scroll");
+
+    await user.click(screen.getByRole("button", { name: "Open Dialog" }));
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await user.keyboard("{Escape}");
+    expect(document.body.style.overflow).toBe("scroll");
+  });
+
+  it("restores previous body overflow when unmounted while open", () => {
+    document.body.style.overflow = "auto";
+    const { unmount } = render(<TestDialogHarness initialOpen />);
+
+    expect(document.body.style.overflow).toBe("hidden");
+
+    unmount();
+    expect(document.body.style.overflow).toBe("auto");
   });
 });

@@ -15,4 +15,4 @@ This PR introduces comprehensive unit tests for the `HowItWorks` component locat
 - [x] No React state update warnings outside `act()`.
 
 ## Related Issues
-Closes #854
+Closes #<issue_number>

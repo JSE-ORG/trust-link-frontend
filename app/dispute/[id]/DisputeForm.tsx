@@ -2,10 +2,12 @@
 
 import { AlertCircle, CheckCircle2, FileText, Upload, X } from "lucide-react";
 import { ChangeEvent, DragEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { track } from "@/lib/analytics";
 import { createDispute } from "@/lib/api";
+import { getDisputeError } from "@/lib/validations/dispute";
 
 const MAX_FILES = 5;
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -26,6 +28,7 @@ interface DisputeFormProps {
 }
 
 export default function DisputeForm({ escrowId }: DisputeFormProps) {
+  const { t } = useTranslation();
   const [reason, setReason] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -42,17 +45,17 @@ export default function DisputeForm({ escrowId }: DisputeFormProps) {
     );
 
     if (rejectedByType.length > 0) {
-      setError(`Please upload an image (JPG, PNG, WebP) or PDF. The following file(s) have an unsupported type: ${rejectedByType.map((f) => f.name).join(", ")}`);
+      setError(`${getDisputeError("fileType", t)} (${rejectedByType.map((f) => f.name).join(", ")})`);
       return;
     }
     if (rejectedBySize.length > 0) {
-      setError(`Each file must be 10 MB or smaller. The following file(s) are too large: ${rejectedBySize.map((f) => f.name).join(", ")}`);
+      setError(`${getDisputeError("fileTooLarge", t)} (${rejectedBySize.map((f) => f.name).join(", ")})`);
       return;
     }
 
     setError(null);
     if (files.length + validFiles.length > MAX_FILES) {
-      setError(`You can upload a maximum of ${MAX_FILES} files.`);
+      setError(getDisputeError("filesTooMany", t));
       return;
     }
 
@@ -71,17 +74,17 @@ export default function DisputeForm({ escrowId }: DisputeFormProps) {
     setError(null);
 
     if (reason.trim().length < 20) {
-      setError("Please describe the issue in at least 20 characters.");
+      setError(getDisputeError("descriptionTooShort", t));
       return;
     }
 
     if (files.length === 0) {
-      setError("Please attach at least one image or PDF as evidence.");
+      setError(getDisputeError("filesRequired", t));
       return;
     }
 
     if (files.length > MAX_FILES) {
-      setError(`You can upload up to ${MAX_FILES} files.`);
+      setError(getDisputeError("filesTooMany", t));
       return;
     }
 

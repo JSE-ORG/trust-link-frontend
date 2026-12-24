@@ -6,11 +6,18 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
+import { WalletContext } from "@/components/providers/WalletProvider";
 import { getSubscription } from "@/lib/api";
-import { SESSION_KEY } from "@/lib/session";
+import {
+  LEGACY_SESSION_EXPIRED_EVENTS,
+  SESSION_EXPIRED_EVENT,
+  SESSION_KEY,
+  SUBSCRIPTION_CACHE_KEY,
+} from "@/lib/session";
 import type { Plan, Subscription } from "@/types";
 
 interface SubscriptionContextType {
@@ -25,7 +32,7 @@ const SubscriptionContext = createContext<SubscriptionContextType | undefined>(
   undefined
 );
 
-const CACHE_KEY = "subscription.cache";
+const CACHE_KEY = SUBSCRIPTION_CACHE_KEY;
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 function loadCached(): Plan | null {
@@ -59,9 +66,18 @@ export function SubscriptionProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const walletContext = useContext(WalletContext);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [plan, setPlan] = useState<Plan>("FREE");
   const [isLoading, setIsLoading] = useState(true);
+  const prevConnectedRef = useRef<boolean>(Boolean(walletContext?.isConnected));
+
+  const resetSubscription = useCallback(() => {
+    clearSubscriptionCache();
+    setSubscription(null);
+    setPlan("FREE");
+    setIsLoading(false);
+  }, []);
 
   const fetch_ = useCallback(async (bustCache = false) => {
     const token =
@@ -101,6 +117,32 @@ export function SubscriptionProvider({
   useEffect(() => {
     startTransition(() => fetch_());
   }, [fetch_]);
+
+  useEffect(() => {
+    const onSessionExpired = () => {
+      resetSubscription();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    for (const legacyEvent of LEGACY_SESSION_EXPIRED_EVENTS) {
+      window.addEventListener(legacyEvent, onSessionExpired);
+    }
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+      for (const legacyEvent of LEGACY_SESSION_EXPIRED_EVENTS) {
+        window.removeEventListener(legacyEvent, onSessionExpired);
+      }
+    };
+  }, [resetSubscription]);
+
+  useEffect(() => {
+    if (!walletContext) return;
+    if (prevConnectedRef.current && !walletContext.isConnected) {
+      startTransition(() => resetSubscription());
+    } else if (!prevConnectedRef.current && walletContext.isConnected) {
+      startTransition(() => fetch_(true));
+    }
+    prevConnectedRef.current = walletContext.isConnected;
+  }, [walletContext, fetch_, resetSubscription]);
 
   return (
     <SubscriptionContext.Provider

@@ -35,5 +35,9 @@ export default defineConfig({
     include: ["**/*.{test,spec}.{ts,tsx}"],
     exclude: ["**/e2e/**", "**/tests/e2e/**", "**/node_modules/**"],
     css: false,
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "json", "html"],
+    },
   },
 });

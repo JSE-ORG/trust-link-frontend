@@ -161,7 +161,7 @@ describe("Production DisputeForm - app/dispute/[id]/DisputeForm", () => {
     setFiles(fileInput, filesSet2);
 
     expect(
-      screen.getByText(/You can upload a maximum of 5 files\./i)
+      screen.getByText(/You can upload a maximum of 5 files/i)
     ).toBeInTheDocument();
   });
 
