@@ -1,7 +1,15 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
 
 import { createEscrow } from "@/lib/api";
 
@@ -53,7 +61,11 @@ const validValues = {
 
 async function fillRequiredFields(
   user: ReturnType<typeof userEvent.setup>,
-  overrides: Partial<{ itemName: string; priceUSDC: string; description: string }> = {}
+  overrides: Partial<{
+    itemName: string;
+    priceUSDC: string;
+    description: string;
+  }> = {}
 ) {
   const values = { ...validValues, ...overrides };
   await user.type(screen.getByLabelText("Item name"), values.itemName);
@@ -69,6 +81,7 @@ describe("EscrowCreateForm", () => {
   let consoleError: MockInstance<typeof console.error>;
 
   beforeEach(() => {
+    window.sessionStorage.clear();
     consoleError = vi.spyOn(console, "error");
   });
 
@@ -97,7 +110,9 @@ describe("EscrowCreateForm", () => {
       render(<EscrowCreateForm />);
 
       expect(screen.queryByTestId("link-card")).not.toBeInTheDocument();
-      expect(screen.queryByText("Estimated Vendor Payout")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("Estimated Vendor Payout")
+      ).not.toBeInTheDocument();
       expect(screen.queryByTestId("share-modal")).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
@@ -110,16 +125,22 @@ describe("EscrowCreateForm", () => {
       await user.type(priceInput, "100.00");
 
       expect(screen.getByText("Item Price")).toBeInTheDocument();
-      expect(screen.getByText("TrustLink Escrow Fee (1.5%)")).toBeInTheDocument();
+      expect(
+        screen.getByText("TrustLink Escrow Fee (1.5%)")
+      ).toBeInTheDocument();
       expect(screen.getByText("100.00 USDC")).toBeInTheDocument();
       expect(screen.getByText("1.50 USDC")).toBeInTheDocument();
       expect(screen.getByText("98.50 USDC")).toBeInTheDocument();
 
       await user.clear(priceInput);
-      expect(screen.queryByText("Estimated Vendor Payout")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("Estimated Vendor Payout")
+      ).not.toBeInTheDocument();
 
       await user.type(priceInput, "0");
-      expect(screen.queryByText("Estimated Vendor Payout")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("Estimated Vendor Payout")
+      ).not.toBeInTheDocument();
     });
 
     it("shows the markdown preview only when a description is typed", async () => {
@@ -128,7 +149,10 @@ describe("EscrowCreateForm", () => {
 
       expect(screen.queryByText("Preview:")).not.toBeInTheDocument();
 
-      await user.type(screen.getByLabelText("Description"), "A **bold** widget");
+      await user.type(
+        screen.getByLabelText("Description"),
+        "A **bold** widget"
+      );
 
       expect(screen.getByText("Preview:")).toBeInTheDocument();
       expect(screen.getByText("bold").tagName).toBe("STRONG");
@@ -166,7 +190,9 @@ describe("EscrowCreateForm", () => {
       await user.type(screen.getByLabelText("Description"), "Something");
       await submitForm(user);
 
-      expect(screen.getByText("Price must be at least 0.01 USDC.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Price must be at least 0.01 USDC.")
+      ).toBeInTheDocument();
       expect(mockCreateEscrow).not.toHaveBeenCalled();
     });
 
@@ -380,7 +406,6 @@ describe("EscrowCreateForm", () => {
   });
 });
 
-
 describe("EscrowCreateForm initial values", () => {
   it("applies a custom class and pre-populates fields", () => {
     const { container } = render(
@@ -390,7 +415,9 @@ describe("EscrowCreateForm initial values", () => {
       />
     );
     expect(container.firstChild).toHaveClass("custom-test-class");
-    expect(screen.getByLabelText(/item name/i)).toHaveValue("Mechanical Keyboard");
+    expect(screen.getByLabelText(/item name/i)).toHaveValue(
+      "Mechanical Keyboard"
+    );
     expect(screen.getByLabelText(/price \(usdc\)/i)).toHaveValue(150);
   });
 });

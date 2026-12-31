@@ -220,9 +220,10 @@ describe("accessibility — UI components have no axe violations", () => {
       expect(
         screen.getByRole("link", { name: "TrustLink home" })
       ).toHaveAttribute("aria-label", "TrustLink home");
-      expect(
-        screen.getByRole("link", { name: "Dashboard" })
-      ).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
+        "aria-current",
+        "page"
+      );
 
       const networkSwitch = screen.getByRole("switch", {
         name: /switch to mainnet/i,
@@ -302,7 +303,7 @@ describe("accessibility — UI components have no axe violations", () => {
       );
 
       const trigger = screen.getByRole("button", { name: /GBZX\.\.\.MADI/i });
-      expect(trigger).toHaveAttribute("aria-haspopup", "true");
+      expect(trigger).toHaveAttribute("aria-haspopup", "menu");
       expect(trigger).toHaveAttribute("aria-expanded", "false");
 
       const closedResults = await axe(container, WCAG_AXE_OPTIONS);
@@ -375,7 +376,10 @@ describe("accessibility — UI components have no axe violations", () => {
       await user.type(screen.getByLabelText(/email/i), "john@example.com");
       await user.type(screen.getByLabelText(/order number/i), "ORD-123");
       await user.click(screen.getByTestId("next-button"));
-      await user.selectOptions(screen.getByLabelText(/reason/i), "damaged_product");
+      await user.selectOptions(
+        screen.getByLabelText(/reason/i),
+        "damaged_product"
+      );
       await user.type(
         screen.getByLabelText(/description/i),
         "The item arrived damaged and is unusable"
@@ -392,7 +396,10 @@ describe("accessibility — UI components have no axe violations", () => {
       await user.type(screen.getByLabelText(/email/i), "john@example.com");
       await user.type(screen.getByLabelText(/order number/i), "ORD-123");
       await user.click(screen.getByTestId("next-button"));
-      await user.selectOptions(screen.getByLabelText(/reason/i), "damaged_product");
+      await user.selectOptions(
+        screen.getByLabelText(/reason/i),
+        "damaged_product"
+      );
       await user.type(
         screen.getByLabelText(/description/i),
         "The item arrived damaged and is unusable"

@@ -3,7 +3,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { useNetwork } from "@/components/providers/NetworkProvider";
@@ -45,11 +45,11 @@ export default function Navbar() {
   }, []);
 
   const showNotificationBell = Boolean(wallet?.token) || hasStoredSession;
-  const [isMac, setIsMac] = useState(false);
-
-  useEffect(() => {
-    setIsMac(/Mac|iPhone|iPad|iPod/i.test(navigator.userAgent));
-  }, []);
+  const isMac = useSyncExternalStore(
+    () => () => {},
+    () => /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent),
+    () => false
+  );
 
   const openCommandPalette = () => {
     window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
@@ -70,7 +70,10 @@ export default function Navbar() {
           </Link>
         </div>
 
-        <nav aria-label="Desktop navigation" className="hidden min-w-0 flex-1 items-center justify-center gap-1 md:flex">
+        <nav
+          aria-label="Desktop navigation"
+          className="hidden min-w-0 flex-1 items-center justify-center gap-1 md:flex"
+        >
           {CORE_NAV.map(({ href, label }) => {
             const active = isNavigationActive(pathname, href);
             return (

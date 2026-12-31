@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getVendorAnalytics, type VendorAnalyticsResponse } from "@/lib/api";
+import { logger } from "@/lib/logger";
 
 import DashboardAnalyticsSummary from "../DashboardAnalyticsSummary";
 
@@ -12,8 +13,18 @@ vi.mock("@/lib/api", () => ({
 
 // Replace the Recharts chart with a stub that exposes the props it receives.
 vi.mock("../VendorAnalyticsChart", () => ({
-  default: ({ dataPoints, isMobile }: { dataPoints: unknown[]; isMobile: boolean }) => (
-    <div data-testid="analytics-chart" data-points={dataPoints.length} data-mobile={String(isMobile)} />
+  default: ({
+    dataPoints,
+    isMobile,
+  }: {
+    dataPoints: unknown[];
+    isMobile: boolean;
+  }) => (
+    <div
+      data-testid="analytics-chart"
+      data-points={dataPoints.length}
+      data-mobile={String(isMobile)}
+    />
   ),
 }));
 
@@ -24,8 +35,20 @@ const NO_DATA = "No analytics data available.";
 
 const analyticsResponse: VendorAnalyticsResponse = {
   dataPoints: [
-    { date: "2026-09-01", transactionVolume: 100, averageOrderValue: 50, completionRate: 0.9, disputeRate: 0.01 },
-    { date: "2026-09-02", transactionVolume: 200, averageOrderValue: 60, completionRate: 0.95, disputeRate: 0 },
+    {
+      date: "2026-09-01",
+      transactionVolume: 100,
+      averageOrderValue: 50,
+      completionRate: 0.9,
+      disputeRate: 0.01,
+    },
+    {
+      date: "2026-09-02",
+      transactionVolume: 200,
+      averageOrderValue: 60,
+      completionRate: 0.95,
+      disputeRate: 0,
+    },
   ],
 };
 
@@ -38,8 +61,12 @@ function mockMatchMedia(initialMatches: boolean) {
     matches: initialMatches,
     media: "(max-width: 640px)",
     onchange: null,
-    addEventListener: vi.fn((_: string, cb: ChangeListener) => listeners.add(cb)),
-    removeEventListener: vi.fn((_: string, cb: ChangeListener) => listeners.delete(cb)),
+    addEventListener: vi.fn((_: string, cb: ChangeListener) =>
+      listeners.add(cb)
+    ),
+    removeEventListener: vi.fn((_: string, cb: ChangeListener) =>
+      listeners.delete(cb)
+    ),
     addListener: vi.fn(),
     removeListener: vi.fn(),
     dispatchEvent: vi.fn(),
@@ -115,12 +142,15 @@ describe("DashboardAnalyticsSummary", () => {
     window.localStorage.setItem("wallet.jwt", TOKEN);
     const error = new Error("network down");
     mockGetVendorAnalytics.mockRejectedValue(error);
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const loggerError = vi.spyOn(logger, "error").mockImplementation(() => "");
 
     render(<DashboardAnalyticsSummary />);
 
     expect(await screen.findByText(NO_DATA)).toBeInTheDocument();
-    expect(consoleError).toHaveBeenCalledWith(error);
+    expect(loggerError).toHaveBeenCalledWith(error, {
+      scope: "ui",
+      action: "dashboard.fetchAnalytics",
+    });
   });
 
   it("passes isMobile to the chart based on the viewport breakpoint", async () => {
@@ -135,7 +165,12 @@ describe("DashboardAnalyticsSummary", () => {
     expect(chart).toHaveAttribute("data-mobile", "true");
 
     act(() => media.setMatches(false));
-    await waitFor(() => expect(screen.getByTestId("analytics-chart")).toHaveAttribute("data-mobile", "false"));
+    await waitFor(() =>
+      expect(screen.getByTestId("analytics-chart")).toHaveAttribute(
+        "data-mobile",
+        "false"
+      )
+    );
   });
 
   it("removes the breakpoint listener on unmount", async () => {
@@ -145,7 +180,10 @@ describe("DashboardAnalyticsSummary", () => {
     await screen.findByText(NO_DATA);
     unmount();
 
-    expect(mql.removeEventListener).toHaveBeenCalledWith("change", mql.addEventListener.mock.calls[0][1]);
+    expect(mql.removeEventListener).toHaveBeenCalledWith(
+      "change",
+      mql.addEventListener.mock.calls[0][1]
+    );
   });
 
   it("does not update state after unmounting mid-request", async () => {

@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import FeaturedArtistSection from "@/components/featured/FeaturedArtistSection";
 import HomePageFooter from "@/components/home/HomePageFooter";
-import FaqAccordion from "@/components/ui/FaqAccordion";
 import { Accordion } from "@/components/ui/Accordion";
 
 const FAQ_ITEMS = [
@@ -56,12 +55,8 @@ export default function Home() {
           className="absolute inset-0 opacity-10 pointer-events-none"
           aria-hidden="true"
         >
-          <div
-            className="absolute top-20 left-10 w-72 h-72 bg-white rounded-full blur-3xl animate-float will-change-transform"
-          />
-          <div
-            className="absolute bottom-20 right-10 w-96 h-96 bg-white rounded-full blur-3xl animate-float will-change-transform [animation-delay:2s]"
-          />
+          <div className="absolute top-20 left-10 w-72 h-72 bg-white rounded-full blur-3xl animate-float will-change-transform" />
+          <div className="absolute bottom-20 right-10 w-96 h-96 bg-white rounded-full blur-3xl animate-float will-change-transform [animation-delay:2s]" />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 sm:py-32">
           <div className="text-center">
@@ -77,9 +72,9 @@ export default function Home() {
               </span>
             </h1>
             <p className="text-lg sm:text-xl text-white/90 max-w-2xl mx-auto mb-10">
-              TrustLink protects buyers and vendors with smart contract escrow on the
-              Stellar network. Fast, secure, and transparent payments with zero trust
-              required.
+              TrustLink protects buyers and vendors with smart contract escrow
+              on the Stellar network. Fast, secure, and transparent payments
+              with zero trust required.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
@@ -116,14 +111,16 @@ export default function Home() {
             <div className="relative">
               <div className="flex flex-col items-center text-center">
                 <div className="w-20 h-20 rounded-full bg-[var(--primary)]/10 flex items-center justify-center mb-6">
-                  <span className="text-3xl font-bold text-[var(--primary)]">1</span>
+                  <span className="text-3xl font-bold text-[var(--primary)]">
+                    1
+                  </span>
                 </div>
                 <h3 className="text-xl font-semibold text-[var(--foreground)] mb-3">
                   Vendor Creates Link
                 </h3>
                 <p className="text-[var(--muted)]">
-                  The vendor generates a unique escrow link with payment details and
-                  delivery terms.
+                  The vendor generates a unique escrow link with payment details
+                  and delivery terms.
                 </p>
               </div>
               <div
@@ -135,14 +132,16 @@ export default function Home() {
             <div className="relative">
               <div className="flex flex-col items-center text-center">
                 <div className="w-20 h-20 rounded-full bg-[var(--accent)]/10 flex items-center justify-center mb-6">
-                  <span className="text-3xl font-bold text-[var(--accent)]">2</span>
+                  <span className="text-3xl font-bold text-[var(--accent)]">
+                    2
+                  </span>
                 </div>
                 <h3 className="text-xl font-semibold text-[var(--foreground)] mb-3">
                   Buyer Pays
                 </h3>
                 <p className="text-[var(--muted)]">
-                  Buyer sends payment to the smart contract. Funds are locked until
-                  delivery is confirmed.
+                  Buyer sends payment to the smart contract. Funds are locked
+                  until delivery is confirmed.
                 </p>
               </div>
               <div
@@ -153,14 +152,16 @@ export default function Home() {
             {/* Step 3 */}
             <div className="flex flex-col items-center text-center">
               <div className="w-20 h-20 rounded-full bg-[var(--success)]/10 flex items-center justify-center mb-6">
-                <span className="text-3xl font-bold text-[var(--success)]">3</span>
+                <span className="text-3xl font-bold text-[var(--success)]">
+                  3
+                </span>
               </div>
               <h3 className="text-xl font-semibold text-[var(--foreground)] mb-3">
                 Funds Released
               </h3>
               <p className="text-[var(--muted)]">
-                Upon delivery confirmation, the smart contract automatically releases
-                funds to the vendor.
+                Upon delivery confirmation, the smart contract automatically
+                releases funds to the vendor.
               </p>
             </div>
           </div>
@@ -181,7 +182,10 @@ export default function Home() {
           <div className="grid md:grid-cols-3 gap-8">
             <div className="bg-white rounded-2xl p-8 shadow-sm border border-[var(--border)] hover:shadow-md transition-shadow">
               <div className="w-14 h-14 rounded-xl bg-[var(--primary)]/10 flex items-center justify-center mb-6">
-                <Shield className="h-7 w-7 text-[var(--primary)]" aria-hidden="true" />
+                <Shield
+                  className="h-7 w-7 text-[var(--primary)]"
+                  aria-hidden="true"
+                />
               </div>
               <h3 className="text-xl font-semibold text-[var(--foreground)] mb-3">
                 Stellar Network
@@ -193,7 +197,10 @@ export default function Home() {
             </div>
             <div className="bg-white rounded-2xl p-8 shadow-sm border border-[var(--border)] hover:shadow-md transition-shadow">
               <div className="w-14 h-14 rounded-xl bg-[var(--accent)]/10 flex items-center justify-center mb-6">
-                <Lock className="h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
+                <Lock
+                  className="h-7 w-7 text-[var(--accent)]"
+                  aria-hidden="true"
+                />
               </div>
               <h3 className="text-xl font-semibold text-[var(--foreground)] mb-3">
                 Smart Contracts
@@ -205,13 +212,17 @@ export default function Home() {
             </div>
             <div className="bg-white rounded-2xl p-8 shadow-sm border border-[var(--border)] hover:shadow-md transition-shadow">
               <div className="w-14 h-14 rounded-xl bg-[var(--success)]/10 flex items-center justify-center mb-6">
-                <Zap className="h-7 w-7 text-[var(--success)]" aria-hidden="true" />
+                <Zap
+                  className="h-7 w-7 text-[var(--success)]"
+                  aria-hidden="true"
+                />
               </div>
               <h3 className="text-xl font-semibold text-[var(--foreground)] mb-3">
                 Low Fees
               </h3>
               <p className="text-[var(--muted)]">
-                Just 1.5% per transaction with no hidden fees. Save more on every sale.
+                Just 1.5% per transaction with no hidden fees. Save more on
+                every sale.
               </p>
             </div>
           </div>

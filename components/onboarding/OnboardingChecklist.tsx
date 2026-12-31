@@ -72,11 +72,10 @@ export default function OnboardingChecklist({
   onNext,
   onFinish,
 }: OnboardingChecklistProps) {
-  const [dismissed, setDismissed] = useState(false);
-
-  useEffect(() => {
-    if (window.localStorage.getItem(DISMISS_KEY) === "1") setDismissed(true);
-  }, []);
+  const [dismissed, setDismissed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(DISMISS_KEY) === "1";
+  });
 
   const handleDismiss = () => {
     window.localStorage.setItem(DISMISS_KEY, "1");
@@ -92,13 +91,21 @@ export default function OnboardingChecklist({
         <span>Onboarding checklist</span>
       </div>
       <div className="space-y-4 text-sm text-zinc-600 dark:text-zinc-400">
-        <p>Step 1: Connect your wallet to authenticate and unlock vendor tools.</p>
-        <p>Step 2: Add product and shipping details so buyers trust your profile.</p>
+        <p>
+          Step 1: Connect your wallet to authenticate and unlock vendor tools.
+        </p>
+        <p>
+          Step 2: Add product and shipping details so buyers trust your profile.
+        </p>
         <p>Step 3: Review your store settings and complete setup.</p>
       </div>
       <div className="rounded-3xl bg-zinc-50 p-4 dark:bg-zinc-900">
-        <p className="text-xs uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">Current step</p>
-        <p className="mt-2 text-lg font-semibold text-zinc-950 dark:text-white">{steps[currentStep].title}</p>
+        <p className="text-xs uppercase tracking-[0.28em] text-zinc-500 dark:text-zinc-400">
+          Current step
+        </p>
+        <p className="mt-2 text-lg font-semibold text-zinc-950 dark:text-white">
+          {steps[currentStep].title}
+        </p>
       </div>
 
       <div className="space-y-3">

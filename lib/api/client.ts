@@ -119,7 +119,7 @@ function getBaseUrl(): string {
   if (!baseUrl) {
     throw new ApiConfigurationError(
       `${API_URL_ENV_VAR} is not defined. Set it in .env.local or your deployment ` +
-        `environment (e.g. ${API_URL_ENV_VAR}=http://localhost:3001) before making API requests.`,
+        `environment (e.g. ${API_URL_ENV_VAR}=http://localhost:3001) before making API requests.`
     );
   }
   return baseUrl.replace(/\/+$/, "");
@@ -154,7 +154,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * @returns The error to throw, with `status` and the parsed body preserved.
  */
 async function parseError(res: Response): Promise<ApiError> {
-  const fallback = firstText(res.statusText) ?? `Request failed with status ${res.status}`;
+  const fallback =
+    firstText(res.statusText) ?? `Request failed with status ${res.status}`;
 
   let raw = "";
   try {
@@ -229,7 +230,7 @@ export async function request<T>(
   path: string,
   init: RequestInit = {},
   token?: string,
-  validate?: ResponseGuard<T>,
+  validate?: ResponseGuard<T>
 ): Promise<T> {
   const url = `${getBaseUrl()}${path}`;
   const headers = new Headers(init.headers ?? {});
@@ -268,7 +269,7 @@ export async function request<T>(
   }
   if (validate && !validate(response)) {
     throw new Error(
-      `Invalid API response for ${path}: unexpected response shape`,
+      `Invalid API response for ${path}: unexpected response shape`
     );
   }
 
@@ -282,7 +283,7 @@ export async function request<T>(
  * @returns The same payload with a populated `dataPoints` array.
  */
 export function normalizeVendorAnalyticsResponse(
-  response: GetVendorAnalyticsApiResponse,
+  response: GetVendorAnalyticsApiResponse
 ): GetVendorAnalyticsResponse {
   return {
     ...response,
@@ -299,7 +300,7 @@ export function normalizeVendorAnalyticsResponse(
  */
 export async function createEscrow(
   data: EscrowInput,
-  token?: string,
+  token?: string
 ): Promise<CreateEscrowResponse> {
   return request<CreateEscrowResponse>(
     "/escrow",
@@ -308,7 +309,7 @@ export async function createEscrow(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     },
-    token,
+    token
   );
 }
 
@@ -321,10 +322,15 @@ export async function createEscrow(
  */
 export async function getEscrow(
   id: string,
-  token?: string,
+  token?: string
 ): Promise<GetEscrowResponse> {
   try {
-    return await request<GetEscrowResponse>(`/escrow/${id}`, {}, token, isEscrow);
+    return await request<GetEscrowResponse>(
+      `/escrow/${id}`,
+      {},
+      token,
+      isEscrow
+    );
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return request<GetEscrowResponse>(`/escrows/${id}`, {}, token, isEscrow);
@@ -340,7 +346,7 @@ export async function getEscrow(
  * @returns Promise resolving to the vendor's list of escrows.
  */
 export async function getVendorEscrows(
-  token?: string,
+  token?: string
 ): Promise<GetVendorEscrowsResponse> {
   return request<GetVendorEscrowsResponse>("/vendor/escrows", {}, token);
 }
@@ -352,7 +358,7 @@ export async function getVendorEscrows(
  * @returns Promise resolving to the vendor profile.
  */
 export async function getVendorProfile(
-  id: string,
+  id: string
 ): Promise<GetVendorProfileResponse> {
   return request<GetVendorProfileResponse>(`/vendor/${id}/profile`);
 }
@@ -364,7 +370,7 @@ export async function getVendorProfile(
  * @returns Promise resolving to the public listing.
  */
 export async function getPublicVendorEscrows(
-  id: string,
+  id: string
 ): Promise<GetPublicVendorEscrowsResponse> {
   return request<GetPublicVendorEscrowsResponse>(`/vendor/${id}/escrows`);
 }
@@ -378,12 +384,16 @@ export async function getPublicVendorEscrows(
  */
 export async function confirmDelivery(
   escrowId: string,
-  token?: string,
+  token?: string
 ): Promise<ConfirmDeliveryResponse> {
-  return request<ConfirmDeliveryResponse>(`/escrows/${escrowId}/confirm`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-  }, token);
+  return request<ConfirmDeliveryResponse>(
+    `/escrows/${escrowId}/confirm`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    },
+    token
+  );
 }
 
 /**
@@ -395,12 +405,12 @@ export async function confirmDelivery(
  */
 export async function cancelEscrow(
   escrowId: string,
-  token?: string,
+  token?: string
 ): Promise<CancelEscrowResponse> {
   return request<CancelEscrowResponse>(
     `/escrow/${escrowId}/cancel`,
     { method: "PATCH", headers: { "Content-Type": "application/json" } },
-    token,
+    token
   );
 }
 
@@ -413,7 +423,7 @@ export async function cancelEscrow(
  */
 export async function getDispute(
   id: string,
-  token?: string,
+  token?: string
 ): Promise<GetDisputeResponse> {
   return request<GetDisputeResponse>(`/disputes/${id}`, {}, token, isDispute);
 }
@@ -425,15 +435,15 @@ export async function getDispute(
  * @returns Promise resolving to filtered list of active disputes.
  */
 export async function getAdminDisputes(
-  token?: string,
+  token?: string
 ): Promise<GetDisputesResponse> {
   const disputes = await request<GetDisputesResponse>(
     "/disputes?status=OPEN,UNDER_REVIEW",
     {},
-    token,
+    token
   );
   return disputes.filter(
-    (dispute) => dispute.status === "OPEN" || dispute.status === "UNDER_REVIEW",
+    (dispute) => dispute.status === "OPEN" || dispute.status === "UNDER_REVIEW"
   );
 }
 
@@ -448,7 +458,7 @@ export async function getAdminDisputes(
 export async function resolveDispute(
   id: string,
   resolution: "RELEASE_TO_VENDOR" | "REFUND_BUYER",
-  token?: string,
+  token?: string
 ): Promise<ResolveDisputeResponse> {
   return request<ResolveDisputeResponse>(
     `/disputes/${id}/resolve`,
@@ -458,7 +468,7 @@ export async function resolveDispute(
       body: JSON.stringify({ resolution }),
     },
     token,
-    isDispute,
+    isDispute
   );
 }
 
@@ -473,7 +483,7 @@ export async function resolveDispute(
 export async function createDispute(
   escrowId: string,
   data: CreateDisputeInput,
-  token?: string,
+  token?: string
 ): Promise<CreateDisputeResponse> {
   return request<CreateDisputeResponse>(
     `/escrows/${escrowId}/dispute`,
@@ -482,7 +492,7 @@ export async function createDispute(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     },
-    token,
+    token
   );
 }
 
@@ -497,7 +507,7 @@ export async function createDispute(
 export async function shipEscrow(
   escrowId: string,
   data: ShipEscrowInput,
-  token?: string,
+  token?: string
 ): Promise<ShipEscrowResponse> {
   return request<ShipEscrowResponse>(
     `/escrows/${escrowId}/ship`,
@@ -507,7 +517,7 @@ export async function shipEscrow(
       body: JSON.stringify(data),
     },
     token,
-    isTracking,
+    isTracking
   );
 }
 
@@ -520,13 +530,13 @@ export async function shipEscrow(
  */
 export async function getTracking(
   escrowId: string,
-  token?: string,
+  token?: string
 ): Promise<GetTrackingResponse> {
   return request<GetTrackingResponse>(
     `/escrows/${escrowId}/tracking`,
     {},
     token,
-    isTracking,
+    isTracking
   );
 }
 
@@ -537,9 +547,14 @@ export async function getTracking(
  * @returns Promise resolving to subscription response.
  */
 export async function getSubscription(
-  token?: string,
+  token?: string
 ): Promise<GetSubscriptionResponse> {
-  return request<GetSubscriptionResponse>("/subscription", {}, token, isSubscription);
+  return request<GetSubscriptionResponse>(
+    "/subscription",
+    {},
+    token,
+    isSubscription
+  );
 }
 
 /**
@@ -553,16 +568,15 @@ export async function upgradeSubscription(
   token?: string,
   interval?: "monthly" | "annual"
 ): Promise<UpgradeSubscriptionResponse> {
-  return request<UpgradeSubscriptionResponse>("/subscription/upgrade", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: interval ? JSON.stringify({ interval }) : undefined,
-  }, token, isSubscription);
-): Promise<UpgradeSubscriptionResponse> {
   return request<UpgradeSubscriptionResponse>(
     "/subscription/upgrade",
-    { method: "POST", headers: { "Content-Type": "application/json" } },
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: interval ? JSON.stringify({ interval }) : undefined,
+    },
     token,
+    isSubscription
   );
 }
 
@@ -573,12 +587,12 @@ export async function upgradeSubscription(
  * @returns Promise resolving to vendor notification preferences.
  */
 export async function getVendorNotificationPreferences(
-  token: string,
+  token: string
 ): Promise<GetVendorNotificationPreferencesResponse> {
   return request<GetVendorNotificationPreferencesResponse>(
     "/vendor/notifications",
     {},
-    token,
+    token
   );
 }
 
@@ -591,7 +605,7 @@ export async function getVendorNotificationPreferences(
  */
 export async function patchVendorNotifications(
   prefs: VendorNotificationPreferences,
-  token: string,
+  token: string
 ): Promise<EmptyResponse> {
   await request<EmptyResponse>(
     "/vendor/notifications",
@@ -600,7 +614,7 @@ export async function patchVendorNotifications(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(prefs),
     },
-    token,
+    token
   );
 }
 
@@ -615,7 +629,7 @@ export async function patchVendorNotifications(
 export async function patchBuyerContact(
   escrowId: string,
   data: { email?: string; phone?: string; emailReceipt?: boolean },
-  token?: string,
+  token?: string
 ): Promise<EmptyResponse> {
   await request<EmptyResponse>(
     `/escrow/${escrowId}/buyer-contact`,
@@ -624,7 +638,7 @@ export async function patchBuyerContact(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     },
-    token,
+    token
   );
 }
 
@@ -635,12 +649,12 @@ export async function patchBuyerContact(
  * @returns Promise resolving to vendor analytics payload.
  */
 export async function getVendorAnalytics(
-  token?: string,
+  token?: string
 ): Promise<GetVendorAnalyticsResponse> {
   const response = await request<GetVendorAnalyticsApiResponse>(
     "/vendor/analytics",
     {},
-    token,
+    token
   );
   return normalizeVendorAnalyticsResponse(response);
 }
@@ -663,25 +677,25 @@ export interface ApiClient {
   ) => Promise<ResolveDisputeResponse>;
   createDispute: (
     escrowId: string,
-    data: CreateDisputeInput,
+    data: CreateDisputeInput
   ) => Promise<CreateDisputeResponse>;
   shipEscrow: (
     escrowId: string,
-    data: ShipEscrowInput,
+    data: ShipEscrowInput
   ) => Promise<ShipEscrowResponse>;
   getTracking: (escrowId: string) => Promise<GetTrackingResponse>;
   getSubscription: () => Promise<GetSubscriptionResponse>;
   upgradeSubscription: () => Promise<UpgradeSubscriptionResponse>;
   getVendorNotificationPreferences: (
-    authToken?: string,
+    authToken?: string
   ) => Promise<GetVendorNotificationPreferencesResponse>;
   patchVendorNotifications: (
     prefs: VendorNotificationPreferences,
-    authToken?: string,
+    authToken?: string
   ) => Promise<EmptyResponse>;
   patchBuyerContact: (
     escrowId: string,
-    data: { email?: string; phone?: string; emailReceipt?: boolean },
+    data: { email?: string; phone?: string; emailReceipt?: boolean }
   ) => Promise<EmptyResponse>;
   getVendorAnalytics: () => Promise<GetVendorAnalyticsResponse>;
 }
@@ -703,7 +717,7 @@ export function createApiClient(token?: string): ApiClient {
     getAdminDisputes: () => getAdminDisputes(token),
     resolveDispute: (
       id: string,
-      resolution: "RELEASE_TO_VENDOR" | "REFUND_BUYER",
+      resolution: "RELEASE_TO_VENDOR" | "REFUND_BUYER"
     ) => resolveDispute(id, resolution, token),
     createDispute: (escrowId: string, data: CreateDisputeInput) =>
       createDispute(escrowId, data, token),
@@ -716,10 +730,12 @@ export function createApiClient(token?: string): ApiClient {
       getVendorNotificationPreferences(authToken),
     patchVendorNotifications: (
       prefs: VendorNotificationPreferences,
-      authToken = token ?? "",
+      authToken = token ?? ""
     ) => patchVendorNotifications(prefs, authToken),
-    patchBuyerContact: (escrowId: string, data: { email?: string; phone?: string; emailReceipt?: boolean }) =>
-      patchBuyerContact(escrowId, data, token),
+    patchBuyerContact: (
+      escrowId: string,
+      data: { email?: string; phone?: string; emailReceipt?: boolean }
+    ) => patchBuyerContact(escrowId, data, token),
     getVendorAnalytics: () => getVendorAnalytics(token),
   };
 }

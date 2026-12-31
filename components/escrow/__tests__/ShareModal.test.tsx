@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 
 import fr from "@/locales/fr/translation.json";
 
-const { mockLocale } = vi.hoisted(() => ({ mockLocale: { current: "en" as "en" | "fr" } }));
+const { mockLocale } = vi.hoisted(() => ({
+  mockLocale: { current: "en" as "en" | "fr" },
+}));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -22,7 +24,11 @@ vi.mock("react-i18next", () => ({
         if (typeof current === "string") return current;
       }
       if (typeof defaultOrOpts === "string") return defaultOrOpts;
-      if (defaultOrOpts && typeof defaultOrOpts === "object" && typeof defaultOrOpts.defaultValue === "string") {
+      if (
+        defaultOrOpts &&
+        typeof defaultOrOpts === "object" &&
+        typeof defaultOrOpts.defaultValue === "string"
+      ) {
         return defaultOrOpts.defaultValue;
       }
       return key;
@@ -30,8 +36,8 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-vi.mock("@/components/ui/QRCodeComponent", () => ({
-  default: ({ value }: { value: string }) => (
+vi.mock("@/components/ui/QrCode", () => ({
+  QrCode: ({ value }: { value: string }) => (
     <div data-testid="qr-code" data-value={value} />
   ),
 }));

@@ -35,13 +35,19 @@ function formatRate(value: number): string {
  * @param locale - The locale string (e.g., "en-US").
  * @returns The formatted date string, or original value if invalid.
  */
-function formatAxisLabel(value: string, compact: boolean, locale: string): string {
+function formatAxisLabel(
+  value: string,
+  compact: boolean,
+  locale: string
+): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
 
-  return parsed.toLocaleDateString(locale, compact
-    ? { month: "numeric", day: "numeric" }
-    : { month: "short", day: "numeric" }
+  return parsed.toLocaleDateString(
+    locale,
+    compact
+      ? { month: "numeric", day: "numeric" }
+      : { month: "short", day: "numeric" }
   );
 }
 
@@ -57,7 +63,6 @@ function formatCompactVolume(value: number, locale: string): string {
     maximumFractionDigits: 1,
   }).format(value);
 }
-
 
 /**
  * Props for the custom AnalyticsTooltip component.
@@ -79,11 +84,7 @@ interface AnalyticsTooltipProps {
  * @param props - The tooltip properties provided by Recharts.
  * @returns The tooltip element, or null if inactive.
  */
-function AnalyticsTooltip({
-  active,
-  payload,
-  label,
-}: AnalyticsTooltipProps) {
+function AnalyticsTooltip({ active, payload, label }: AnalyticsTooltipProps) {
   const { formatAmount } = useCurrency();
   const { i18n, t } = useTranslation();
   if (!active || !payload?.length) return null;
@@ -93,13 +94,31 @@ function AnalyticsTooltip({
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white/95 p-4 text-sm shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
       <p className="font-semibold text-zinc-950 dark:text-white">
-        {label ? formatAxisLabel(label, false, i18n.language) : t("dashboard.analyticsPage.dailySnapshot")}
+        {label
+          ? formatAxisLabel(label, false, i18n.language)
+          : t("dashboard.analyticsPage.dailySnapshot")}
       </p>
       <div className="mt-3 space-y-1 text-zinc-600 dark:text-zinc-300">
-        <p>{t("dashboard.analyticsPage.tooltipTransactionVolume", { amount: formatAmount(point.transactionVolume) })}</p>
-        <p>{t("dashboard.analyticsPage.tooltipAverageOrder", { amount: formatAmount(point.averageOrderValue) })}</p>
-        <p>{t("dashboard.analyticsPage.tooltipCompletionRate", { rate: formatRate(normalizeRate(point.completionRate)) })}</p>
-        <p>{t("dashboard.analyticsPage.tooltipDisputeRate", { rate: formatRate(normalizeRate(point.disputeRate)) })}</p>
+        <p>
+          {t("dashboard.analyticsPage.tooltipTransactionVolume", {
+            amount: formatAmount(point.transactionVolume),
+          })}
+        </p>
+        <p>
+          {t("dashboard.analyticsPage.tooltipAverageOrder", {
+            amount: formatAmount(point.averageOrderValue),
+          })}
+        </p>
+        <p>
+          {t("dashboard.analyticsPage.tooltipCompletionRate", {
+            rate: formatRate(normalizeRate(point.completionRate)),
+          })}
+        </p>
+        <p>
+          {t("dashboard.analyticsPage.tooltipDisputeRate", {
+            rate: formatRate(normalizeRate(point.disputeRate)),
+          })}
+        </p>
       </div>
     </div>
   );
@@ -126,23 +145,6 @@ export default function VendorAnalyticsChart({
   dataPoints,
   isMobile,
 }: VendorAnalyticsChartProps) {
-  if (data.length === 0) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 rounded-[1.75rem] border border-dashed border-zinc-200 bg-zinc-50 p-6 text-center dark:border-zinc-800 dark:bg-zinc-900/50">
-        <BarChart3 className="h-10 w-10 text-zinc-400" aria-hidden />
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
-            No completed escrows yet
-          </p>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            Create your first escrow link to start tracking your transaction volume.
-          </p>
-        </div>
-        <Link
-          href="/create"
-          className="inline-flex items-center rounded-full bg-zinc-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
-        >
-          Create escrow link
   const { i18n, t } = useTranslation();
   const { formatAmount } = useCurrency();
   const [showTable, setShowTable] = useState(false);
@@ -185,7 +187,9 @@ export default function VendorAnalyticsChart({
             className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
             aria-expanded={showTable}
           >
-            {showTable ? t("dashboard.analyticsPage.viewChart") : t("dashboard.analyticsPage.viewDataTable")}
+            {showTable
+              ? t("dashboard.analyticsPage.viewChart")
+              : t("dashboard.analyticsPage.viewDataTable")}
           </button>
         </div>
       )}
@@ -193,18 +197,41 @@ export default function VendorAnalyticsChart({
       <div className="relative min-h-0 flex-1">
         {(!showTable || !hasData) && (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={dataPoints} margin={{ top: 10, right: 10, left: -8, bottom: 0 }}>
+            <AreaChart
+              data={dataPoints}
+              margin={{ top: 10, right: 10, left: -8, bottom: 0 }}
+            >
               <defs>
                 <linearGradient id="volumeStroke" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.95} />
-                  <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.8} />
+                  <stop
+                    offset="0%"
+                    stopColor="var(--primary)"
+                    stopOpacity={0.95}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor="var(--accent)"
+                    stopOpacity={0.8}
+                  />
                 </linearGradient>
                 <linearGradient id="volumeFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.18} />
-                  <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.02} />
+                  <stop
+                    offset="0%"
+                    stopColor="var(--primary)"
+                    stopOpacity={0.18}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor="var(--accent)"
+                    stopOpacity={0.02}
+                  />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(120,120,120,0.18)" />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke="rgba(120,120,120,0.18)"
+              />
               <XAxis
                 dataKey="date"
                 tickLine={false}
@@ -212,7 +239,9 @@ export default function VendorAnalyticsChart({
                 tickMargin={12}
                 interval={isMobile ? 5 : 2}
                 minTickGap={isMobile ? 24 : 16}
-                tickFormatter={(value: string | number) => formatAxisLabel(String(value), isMobile, i18n.language)}
+                tickFormatter={(value: string | number) =>
+                  formatAxisLabel(String(value), isMobile, i18n.language)
+                }
                 tick={{ fill: "#71717a", fontSize: isMobile ? 11 : 12 }}
               />
               <YAxis
@@ -220,7 +249,9 @@ export default function VendorAnalyticsChart({
                 axisLine={false}
                 tickMargin={10}
                 width={isMobile ? 44 : 64}
-                tickFormatter={(value: string | number) => formatCompactVolume(Number(value), i18n.language)}
+                tickFormatter={(value: string | number) =>
+                  formatCompactVolume(Number(value), i18n.language)
+                }
                 tick={{ fill: "#71717a", fontSize: isMobile ? 11 : 12 }}
               />
               <Tooltip content={<AnalyticsTooltip />} />
@@ -247,7 +278,11 @@ export default function VendorAnalyticsChart({
             }
             tabIndex={showTable ? 0 : undefined}
             role={showTable ? "region" : undefined}
-            aria-label={showTable ? t("dashboard.analyticsPage.dataTableCaption") : undefined}
+            aria-label={
+              showTable
+                ? t("dashboard.analyticsPage.dataTableCaption")
+                : undefined
+            }
           >
             <table className="w-full border-collapse text-left text-xs sm:text-sm">
               <caption className="sr-only">
@@ -255,16 +290,29 @@ export default function VendorAnalyticsChart({
               </caption>
               <thead className="sticky top-0 border-b border-zinc-200 bg-zinc-50 font-semibold text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
                 <tr>
-                  <th scope="col" className="px-3 py-2 sm:px-4">{t("dashboard.analyticsPage.date")}</th>
-                  <th scope="col" className="px-3 py-2 sm:px-4">{t("dashboard.analyticsPage.totalTransactionVolume")} (USDC)</th>
-                  <th scope="col" className="px-3 py-2 sm:px-4">{t("dashboard.analyticsPage.averageOrderValue")} (USDC)</th>
-                  <th scope="col" className="px-3 py-2 sm:px-4">{t("dashboard.analyticsPage.completionRate")} (%)</th>
-                  <th scope="col" className="px-3 py-2 sm:px-4">{t("dashboard.analyticsPage.disputeRate")} (%)</th>
+                  <th scope="col" className="px-3 py-2 sm:px-4">
+                    {t("dashboard.analyticsPage.date")}
+                  </th>
+                  <th scope="col" className="px-3 py-2 sm:px-4">
+                    {t("dashboard.analyticsPage.totalTransactionVolume")} (USDC)
+                  </th>
+                  <th scope="col" className="px-3 py-2 sm:px-4">
+                    {t("dashboard.analyticsPage.averageOrderValue")} (USDC)
+                  </th>
+                  <th scope="col" className="px-3 py-2 sm:px-4">
+                    {t("dashboard.analyticsPage.completionRate")} (%)
+                  </th>
+                  <th scope="col" className="px-3 py-2 sm:px-4">
+                    {t("dashboard.analyticsPage.disputeRate")} (%)
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {dataPoints.map((point) => (
-                  <tr key={point.date} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
+                  <tr
+                    key={point.date}
+                    className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
+                  >
                     <td className="whitespace-nowrap px-3 py-2 font-medium text-zinc-950 dark:text-zinc-100 sm:px-4">
                       {formatAxisLabel(point.date, false, i18n.language)}
                     </td>

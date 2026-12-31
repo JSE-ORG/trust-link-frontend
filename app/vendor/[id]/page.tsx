@@ -2,11 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getPublicVendorEscrows, getVendorProfile } from "@/lib/api";
-import {
-  filterActiveListings,
-  safeWebsiteUrl,
-  shortenAddress,
-} from "@/lib/vendorProfile";
+import { filterActiveListings, shortenAddress } from "@/lib/vendorProfile";
 import type { Escrow, VendorProfile } from "@/types";
 
 import VendorProfileClient from "./VendorProfileClient";
@@ -22,28 +18,9 @@ function toMetaDescription(vendor: VendorProfile): string {
     return `Browse ${vendor.shopName}'s active escrow listings on TrustLink, secured on the Stellar blockchain.`;
   }
 
-  return description.length > 155 ? `${description.slice(0, 152).trimEnd()}...` : description;
-}
-
-/** Schema.org payload so search engines can render the vendor as a rich result. */
-function buildVendorJsonLd(vendor: VendorProfile, id: string) {
-  const website = safeWebsiteUrl(vendor.website);
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://trustlink.app";
-  const profileUrl = `${siteUrl}/vendor/${id}`;
-
-  return {
-    "@context": "https://schema.org",
-    "@type": "ProfilePage",
-    name: `${vendor.shopName} | TrustLink`,
-    url: profileUrl,
-    mainEntity: {
-      "@type": "Organization",
-      name: vendor.shopName,
-      identifier: id,
-      ...(vendor.description ? { description: vendor.description } : {}),
-      ...(website ? { url: website } : {}),
-    },
-  };
+  return description.length > 155
+    ? `${description.slice(0, 152).trimEnd()}...`
+    : description;
 }
 
 /** The profile is public, so an unreachable vendor is a 404 rather than an error. */
@@ -64,7 +41,9 @@ async function loadVendorListings(id: string): Promise<Escrow[]> {
   }
 }
 
-export async function generateMetadata({ params }: VendorPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: VendorPageProps): Promise<Metadata> {
   const { id } = await params;
   const vendor = await loadVendorProfile(id);
 
@@ -123,7 +102,9 @@ function buildVendorJsonLd(
               itemListElement: activeListings.map((escrow) => ({
                 "@type": "Offer",
                 name: escrow.item,
-                ...(escrow.description ? { description: escrow.description } : {}),
+                ...(escrow.description
+                  ? { description: escrow.description }
+                  : {}),
                 price: Number(escrow.amount).toFixed(2),
                 priceCurrency: "USDC",
                 url: `${baseUrl}/pay/${encodeURIComponent(escrow.id)}`,
@@ -162,19 +143,8 @@ export default async function VendorProfilePage({ params }: VendorPageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(buildVendorJsonLd(vendor, id)).replace(
-            /</g,
-            "\\u003c"
-          ),
+          __html: serializedJsonLd,
         }}
-      />
-      <VendorProfileClient
-        vendor={{ ...vendor, id: vendor.id || id }}
-        listings={filterActiveListings(escrows)}
-        shortAddress={shortenAddress(vendor.id || id)}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializedJsonLd }}
       />
       <VendorProfileClient
         vendor={{ ...vendor, id: resolvedId }}

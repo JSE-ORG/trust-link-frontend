@@ -95,8 +95,8 @@ describe("VendorDashboardList currency integration across Card and Table views",
     });
 
     // Default currency is USDC: 100.00 USDC and 250.00 USDC
-    expect(screen.getByText(/USDC 100\.00/)).toBeInTheDocument();
-    expect(screen.getByText(/USDC 250\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/100\.00 USDC/)).toBeInTheDocument();
+    expect(screen.getByText(/250\.00 USDC/)).toBeInTheDocument();
 
     // Switch currency to EUR (rate 0.92): 100 -> €92.00, 250 -> €230.00
     const currencySelect = screen.getByRole("combobox", {
@@ -136,7 +136,9 @@ describe("VendorDashboardList currency integration across Card and Table views",
     });
 
     // Switch to Table View (the buttons are named by aria-label, and `t` is mocked to return the key)
-    const tableButton = screen.getByRole("button", { name: "dashboard.tableView" });
+    const tableButton = screen.getByRole("button", {
+      name: "dashboard.tableView",
+    });
     await userEvent.click(tableButton);
 
     // Verify Table view is active and displays amounts in GBP
@@ -155,7 +157,9 @@ describe("VendorDashboardList currency integration across Card and Table views",
     });
 
     // Switch back to Card View
-    const cardButton = screen.getByRole("button", { name: "dashboard.cardView" });
+    const cardButton = screen.getByRole("button", {
+      name: "dashboard.cardView",
+    });
     await userEvent.click(cardButton);
 
     // Verify Card view preserved USD selection
@@ -187,11 +191,14 @@ describe("VendorDashboardList currency integration across Card and Table views",
     });
 
     // Click Export CSV
-    const exportButton = screen.getByRole("button", { name: "dashboard.exportCsv" });
+    const exportButton = screen.getByRole("button", {
+      name: "dashboard.exportCsv",
+    });
     await userEvent.click(exportButton);
 
     expect(downloadCsv).toHaveBeenCalledTimes(1);
-    const [exportedRows, exportedColumns] = vi.mocked(downloadCsv).mock.calls[0];
+    const [exportedRows, exportedColumns] =
+      vi.mocked(downloadCsv).mock.calls[0];
 
     // Assert that the CSV export contract retains numeric USDC amounts (100 and 250),
     // and was not transformed into display-formatted strings
@@ -204,9 +211,7 @@ describe("VendorDashboardList currency integration across Card and Table views",
 
     // Column definitions include the amount key
     expect(exportedColumns).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ key: "amount" }),
-      ])
+      expect.arrayContaining([expect.objectContaining({ key: "amount" })])
     );
   });
 });
