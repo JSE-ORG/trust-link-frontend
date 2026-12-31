@@ -9,12 +9,17 @@ import EscrowLinkShareButtons from "../EscrowLinkShareButtons";
 import ShareModal from "../ShareModal";
 
 vi.mock("@/components/ui/QrCode", () => ({ QrCode: () => null }));
-vi.mock("@/lib/analytics", () => ({ track: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("@/lib/analytics", () => ({
+  track: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
 const url = "https://trustlink.example.com/pay/1293";
 const originalShare = Object.getOwnPropertyDescriptor(navigator, "share");
-const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+const originalClipboard = Object.getOwnPropertyDescriptor(
+  navigator,
+  "clipboard"
+);
 
 function renderButtons() {
   return render(
@@ -50,7 +55,8 @@ describe.each([
   },
   {
     name: "modal WhatsApp",
-    renderShare: () => render(<ShareModal isOpen onClose={vi.fn()} url={url} />),
+    renderShare: () =>
+      render(<ShareModal isOpen onClose={vi.fn()} url={url} />),
     button: "WhatsApp",
     platform: "whatsapp",
     fallback: "share_modal",
@@ -63,7 +69,10 @@ describe.each([
     vi.clearAllMocks();
     share.mockReset().mockResolvedValue(undefined);
     writeText.mockReset().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "share", { configurable: true, value: share });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: share,
+    });
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(window, "open").mockReturnValue(null);
   });
@@ -97,13 +106,15 @@ describe.each([
       expect(window.open).not.toHaveBeenCalled();
     } else {
       expect(window.open).toHaveBeenCalledExactlyOnceWith(
-        `whatsapp://send?text=${encodeURIComponent(`Pay for your order securely using TrustLink: ${url}`)}`,
-        "_blank"
+        `https://wa.me/?text=${encodeURIComponent(`Pay for your order securely using TrustLink: ${url}`)}`,
+        "_blank",
+        "noopener,noreferrer"
       );
       expect(writeText).not.toHaveBeenCalled();
     }
-    expect(vi.mocked(track).mock.calls.filter(([event]) => event === "link_shared"))
-      .toEqual([["link_shared", { platform, method: fallback }]]);
+    expect(
+      vi.mocked(track).mock.calls.filter(([event]) => event === "link_shared")
+    ).toEqual([["link_shared", { platform, method: fallback }]]);
   }
 
   it("records exactly one native success without invoking the fallback", async () => {
@@ -113,8 +124,9 @@ describe.each([
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url }));
     expect(window.open).not.toHaveBeenCalled();
     expect(writeText).not.toHaveBeenCalled();
-    expect(vi.mocked(track).mock.calls.filter(([event]) => event === "link_shared"))
-      .toEqual([["link_shared", { platform, method: "native" }]]);
+    expect(
+      vi.mocked(track).mock.calls.filter(([event]) => event === "link_shared")
+    ).toEqual([["link_shared", { platform, method: "native" }]]);
   });
 
   it.each([
@@ -128,8 +140,9 @@ describe.each([
     expect(window.open).not.toHaveBeenCalled();
     expect(writeText).not.toHaveBeenCalled();
     expect(console.error).not.toHaveBeenCalled();
-    expect(vi.mocked(track).mock.calls.filter(([event]) => event === "link_shared"))
-      .toEqual([]);
+    expect(
+      vi.mocked(track).mock.calls.filter(([event]) => event === "link_shared")
+    ).toEqual([]);
   });
 
   it("uses the fallback after a genuine share failure", async () => {
@@ -141,7 +154,10 @@ describe.each([
   });
 
   it("uses the fallback when native sharing is unsupported", async () => {
-    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: undefined,
+    });
     await clickShare();
 
     expect(share).not.toHaveBeenCalled();

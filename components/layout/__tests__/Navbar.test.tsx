@@ -19,7 +19,11 @@ vi.mock("@/components/providers/NetworkProvider", () => ({
 
 vi.mock("@/components/wallet/WalletConnectButton", () => ({
   default: ({ variant }: { variant?: string }) => (
-    <button type="button" data-testid="wallet-connect-button" data-variant={variant}>
+    <button
+      type="button"
+      data-testid="wallet-connect-button"
+      data-variant={variant}
+    >
       Connect Wallet
     </button>
   ),
@@ -114,13 +118,19 @@ describe("Navbar", () => {
   });
 
   it("renders the notification bell in the header actions", () => {
+    window.localStorage.setItem("wallet.jwt", "test-jwt");
     render(<Navbar />);
-    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Notifications" })
+    ).toBeInTheDocument();
+    window.localStorage.removeItem("wallet.jwt");
   });
 
   it("exposes all core destinations alongside the existing controls and wallet button", () => {
     render(<Navbar />);
-    expect(screen.getByRole("navigation", { name: "Desktop navigation" })).toHaveClass("hidden", "md:flex");
+    expect(
+      screen.getByRole("navigation", { name: "Desktop navigation" })
+    ).toHaveClass("hidden", "md:flex");
     for (const [label, href] of [
       ["Dashboard", "/dashboard"],
       ["Create Link", "/create"],
@@ -128,7 +138,10 @@ describe("Navbar", () => {
       ["Inbox", "/notifications"],
       ["Profile", "/profile"],
     ]) {
-      expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
+      expect(screen.getByRole("link", { name: label })).toHaveAttribute(
+        "href",
+        href
+      );
     }
 
     const walletBtn = screen.getByTestId("wallet-connect-button");
@@ -146,8 +159,15 @@ describe("Navbar", () => {
   ])("marks %s as the current destination", (pathname, label) => {
     route.pathname = pathname;
     render(<Navbar />);
-    expect(screen.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
-    expect(screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: label })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(
+      screen
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("aria-current") === "page")
+    ).toHaveLength(1);
   });
 
   it("exposes the TrustLink brand as a client-side link to the home page", () => {

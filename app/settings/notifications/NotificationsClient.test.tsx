@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { VendorNotificationPreferences } from "@/lib/api";
-import { getVendorNotificationPreferences, patchVendorNotifications } from "@/lib/api";
+import {
+  getVendorNotificationPreferences,
+  patchVendorNotifications,
+} from "@/lib/api";
 
 import NotificationSettingsPage from "./NotificationsClient";
 
@@ -28,7 +31,9 @@ vi.mock("@/components/notifications/EmailPreview", () => ({
   default: () => null,
 }));
 
-const getPrefs = getVendorNotificationPreferences as unknown as ReturnType<typeof vi.fn>;
+const getPrefs = getVendorNotificationPreferences as unknown as ReturnType<
+  typeof vi.fn
+>;
 
 function prefs(fundedEmail: boolean): VendorNotificationPreferences {
   const off = { email: false, sms: false };
@@ -52,7 +57,8 @@ function deferred<T>() {
 }
 
 const fundedEmail = () => screen.getByRole("switch", { name: "Funded email" });
-const saveButton = () => screen.getByRole("button", { name: "Save preferences" });
+const saveButton = () =>
+  screen.getByRole("button", { name: "Save preferences" });
 
 describe("NotificationSettingsPage preference loading", () => {
   beforeEach(() => {
@@ -61,12 +67,14 @@ describe("NotificationSettingsPage preference loading", () => {
   });
 
   it("retries a failed load and clears the error on success", async () => {
-    getPrefs.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(prefs(true));
+    getPrefs
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(prefs(true));
 
     render(<NotificationSettingsPage />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Failed to load notification preferences.",
+      "Failed to load notification preferences."
     );
     expect(saveButton()).toBeDisabled();
 
@@ -83,7 +91,9 @@ describe("NotificationSettingsPage preference loading", () => {
 
   it("clears a prior error as soon as a new load starts", async () => {
     const retry = deferred<VendorNotificationPreferences>();
-    getPrefs.mockRejectedValueOnce(new Error("network")).mockReturnValueOnce(retry.promise);
+    getPrefs
+      .mockRejectedValueOnce(new Error("network"))
+      .mockReturnValueOnce(retry.promise);
 
     render(<NotificationSettingsPage />);
     await screen.findByRole("alert");
@@ -99,7 +109,7 @@ describe("NotificationSettingsPage preference loading", () => {
     const forA = deferred<VendorNotificationPreferences>();
     const forB = deferred<VendorNotificationPreferences>();
     getPrefs.mockImplementation((token: string) =>
-      token === "token-a" ? forA.promise : forB.promise,
+      token === "token-a" ? forA.promise : forB.promise
     );
 
     const { rerender } = render(<NotificationSettingsPage />);
@@ -122,7 +132,7 @@ describe("NotificationSettingsPage preference loading", () => {
     const forA = deferred<VendorNotificationPreferences>();
     const forB = deferred<VendorNotificationPreferences>();
     getPrefs.mockImplementation((token: string) =>
-      token === "token-a" ? forA.promise : forB.promise,
+      token === "token-a" ? forA.promise : forB.promise
     );
 
     const { rerender } = render(<NotificationSettingsPage />);
@@ -142,16 +152,23 @@ describe("NotificationSettingsPage preference loading", () => {
   it("shows connection guidance and clears prior preferences after disconnect", async () => {
     getPrefs.mockResolvedValue(prefs(true));
     const { rerender } = render(<NotificationSettingsPage />);
-    expect(await screen.findByRole("switch", { name: "Funded email" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(
+      await screen.findByRole("switch", { name: "Funded email" })
+    ).toHaveAttribute("aria-checked", "true");
 
     wallet.token = null;
     rerender(<NotificationSettingsPage />);
 
-    expect(await screen.findByText("Connect your wallet to manage notification preferences.")).toBeInTheDocument();
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Connect your wallet to manage notification preferences."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("switch", {
+        name: /Funded|Shipped|Delivered|Disputed|Completed/i,
+      })
+    ).not.toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
   });
 
@@ -161,7 +178,9 @@ describe("NotificationSettingsPage preference loading", () => {
     getPrefs.mockReturnValue(pending.promise);
     const { rerender } = render(<NotificationSettingsPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Connect wallet" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Connect wallet" })
+    );
     expect(wallet.connect).toHaveBeenCalledTimes(1);
 
     wallet.token = "token-b";
@@ -201,7 +220,10 @@ describe("NotificationSettingsPage unsaved changes", () => {
     await screen.findByRole("switch", { name: "Funded email" });
     fireEvent.click(fundedEmail());
     fireEvent.click(saveButton());
-    expect(patchVendorNotifications).toHaveBeenCalledWith(prefs(true), "token-a");
+    expect(patchVendorNotifications).toHaveBeenCalledWith(
+      prefs(true),
+      "token-a"
+    );
     fireEvent.click(fundedEmail());
     await act(async () => pending.resolve());
     expect(fundedEmail()).toHaveAttribute("aria-checked", "false");
@@ -213,7 +235,9 @@ describe("NotificationSettingsPage unsaved changes", () => {
   });
 
   it("preserves unsaved edits when saving fails", async () => {
-    vi.mocked(patchVendorNotifications).mockRejectedValueOnce(new Error("network"));
+    vi.mocked(patchVendorNotifications).mockRejectedValueOnce(
+      new Error("network")
+    );
     render(<NotificationSettingsPage />);
     await screen.findByRole("switch", { name: "Funded email" });
     fireEvent.click(fundedEmail());

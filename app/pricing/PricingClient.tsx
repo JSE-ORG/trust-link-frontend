@@ -266,11 +266,9 @@ export default function PricingClient() {
               </div>
               <div className="mt-2 flex items-end gap-1 transition-all duration-200">
                 <span className="text-4xl font-bold text-zinc-950 dark:text-white">
-                  ${isAnnual ? "182.40" : "19"}
+                  ${isAnnual ? "23" : "29"}
                 </span>
-                <span className="mb-1 text-sm text-zinc-400">
-                  /{isAnnual ? "year" : "month"}
-                </span>
+                <span className="mb-1 text-sm text-zinc-400">/month</span>
               </div>
               {isAnnual && (
                 <p className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">

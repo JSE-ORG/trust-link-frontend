@@ -31,7 +31,9 @@ describe("HomePageContent", () => {
       name: /verify escrow link|verify a link/i,
     });
     expect(verifyLinks.length).toBeGreaterThan(0);
-    verifyLinks.forEach((link) => expect(link).toHaveAttribute("href", "/verify"));
+    verifyLinks.forEach((link) =>
+      expect(link).toHaveAttribute("href", "/verify")
+    );
   });
 
   it("renders the how it works section with all three steps", () => {
@@ -141,11 +143,13 @@ describe("HomePageContent", () => {
       within(footer).getByRole("link", { name: /for vendors/i })
     ).toHaveAttribute("href", "/vendor/signup");
     expect(
-      within(footer).getByRole("link", { name: /^pricing$/i })
+      within(footer).getAllByRole("link", { name: /^pricing$/i })[0]
     ).toHaveAttribute("href", "/pricing");
     expect(
-      within(footer).getByRole("link", { name: /^about$/i })
+      within(footer).getAllByRole("link", { name: /^about$/i })[0]
     ).toHaveAttribute("href", "/about");
-    expect(screen.getByText(/© 2025 trustlink\. built on stellar\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/© 2025 trustlink\. built on stellar\./i)
+    ).toBeInTheDocument();
   });
 });

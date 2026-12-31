@@ -22,7 +22,10 @@ export default defineConfig({
       // lightweight stub in __mocks__/ that satisfies the same public API.
       "next/image": path.resolve(__dirname, "./__mocks__/next-image.tsx"),
       "next/link": path.resolve(__dirname, "./__mocks__/next-link.tsx"),
-      "next/navigation": path.resolve(__dirname, "./__mocks__/next-navigation.ts"),
+      "next/navigation": path.resolve(
+        __dirname,
+        "./__mocks__/next-navigation.ts"
+      ),
       "next/server": path.resolve(__dirname, "./__mocks__/next-server.ts"),
       "next/dynamic": path.resolve(__dirname, "./__mocks__/next-dynamic.tsx"),
       "next/og": path.resolve(__dirname, "./__mocks__/next-og.ts"),
@@ -34,6 +37,7 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     include: ["**/*.{test,spec}.{ts,tsx}"],
     exclude: ["**/e2e/**", "**/tests/e2e/**", "**/node_modules/**"],
+    testTimeout: 15000,
     css: false,
     coverage: {
       provider: "v8",

@@ -581,29 +581,7 @@ export function PaymentEscrowClient({
             {t("payment.confirmationTitle") || "Payment successful"}
           </p>
           {txHash ? (
-            <>
-              <p className="mt-1 break-all font-mono text-xs">{txHash}</p>
-              {paymentStage === "settled" ? (
-                <button
-                  type="button"
-                  onClick={handleDownloadReceipt}
-                  disabled={isDownloading}
-                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-medium text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
-                >
-                  {isDownloading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span aria-live="polite">Preparing receipt...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Download className="h-4 w-4" />
-                      Download Receipt PDF
-                    </>
-                  )}
-                </button>
-              ) : null}
-            </>
+            <p className="mt-1 break-all font-mono text-xs">{txHash}</p>
           ) : null}
           {paymentStage === "settled" && txHash ? (
             <button
