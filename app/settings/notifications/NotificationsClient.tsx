@@ -13,10 +13,6 @@ import {
   VendorNotificationPreferences,
 } from "@/lib/api";
 import {
-  getSoundAlertsEnabled,
-  playNotificationChime,
-  setSoundAlertsEnabled,
-} from "@/lib/notifications";
   isNotificationSoundEnabled,
   playNotificationChime,
   setNotificationSoundEnabled,
@@ -25,31 +21,32 @@ import {
 type EventKey = keyof VendorNotificationPreferences;
 
 const EVENTS: { key: EventKey; label: string }[] = [
-  { key: "funded",    label: "Funded"    },
-  { key: "shipped",   label: "Shipped"   },
+  { key: "funded", label: "Funded" },
+  { key: "shipped", label: "Shipped" },
   { key: "delivered", label: "Delivered" },
-  { key: "disputed",  label: "Disputed"  },
+  { key: "disputed", label: "Disputed" },
   { key: "completed", label: "Completed" },
 ];
 
 const DEFAULT_PREFS: VendorNotificationPreferences = {
-  funded:    { email: false, sms: false },
-  shipped:   { email: false, sms: false },
+  funded: { email: false, sms: false },
+  shipped: { email: false, sms: false },
   delivered: { email: false, sms: false },
-  disputed:  { email: false, sms: false },
+  disputed: { email: false, sms: false },
   completed: { email: false, sms: false },
 };
 
 export default function NotificationSettingsPage() {
   const { token, connect } = useWallet();
-  const [prefs, setPrefs] = useState<VendorNotificationPreferences>(DEFAULT_PREFS);
-  const [savedPrefs, setSavedPrefs] = useState<VendorNotificationPreferences>(DEFAULT_PREFS);
+  const [prefs, setPrefs] =
+    useState<VendorNotificationPreferences>(DEFAULT_PREFS);
+  const [savedPrefs, setSavedPrefs] =
+    useState<VendorNotificationPreferences>(DEFAULT_PREFS);
   const [loadedToken, setLoadedToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [previewEvent, setPreviewEvent] = useState<EventKey | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
     isNotificationSoundEnabled()
   );
@@ -65,8 +62,10 @@ export default function NotificationSettingsPage() {
   const latestLoadRef = useRef(0);
   const savingLoadRef = useRef<number | null>(null);
 
-  const isDirty = EVENTS.some(({ key }) =>
-    prefs[key].email !== savedPrefs[key].email || prefs[key].sms !== savedPrefs[key].sms,
+  const isDirty = EVENTS.some(
+    ({ key }) =>
+      prefs[key].email !== savedPrefs[key].email ||
+      prefs[key].sms !== savedPrefs[key].sms
   );
   const canEdit = !!token && loadedToken === token && !isLoading && !loadError;
 
@@ -105,17 +104,6 @@ export default function NotificationSettingsPage() {
       latestLoadRef.current += 1;
     };
   }, [token, loadPreferences]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate the persisted browser-local toggle after mount
-    setSoundEnabled(getSoundAlertsEnabled());
-  }, []);
-
-  function toggleSound() {
-    const next = !soundEnabled;
-    setSoundEnabled(next);
-    setSoundAlertsEnabled(next);
-  }
 
   function toggle(event: EventKey, channel: "email" | "sms") {
     setPrefs((prev) => ({
@@ -219,7 +207,10 @@ export default function NotificationSettingsPage() {
 
         {/* Event rows */}
         {!token ? (
-          <div className="flex flex-col items-center gap-4 px-6 py-10 text-center" role="status">
+          <div
+            className="flex flex-col items-center gap-4 px-6 py-10 text-center"
+            role="status"
+          >
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               Connect your wallet to manage notification preferences.
             </p>
@@ -291,7 +282,9 @@ export default function NotificationSettingsPage() {
                     >
                       <span
                         className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out dark:bg-zinc-900 ${
-                          prefs[key][channel] ? "translate-x-5" : "translate-x-0"
+                          prefs[key][channel]
+                            ? "translate-x-5"
+                            : "translate-x-0"
                         }`}
                       />
                     </button>
@@ -315,8 +308,17 @@ export default function NotificationSettingsPage() {
 
         {/* Save button */}
         <div className="border-t border-zinc-100 px-6 py-4 dark:border-zinc-800">
-          <p role="status" className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
-            {canEdit ? (isDirty ? "Unsaved changes" : isSaving ? "Saving preferences…" : "All changes saved") : ""}
+          <p
+            role="status"
+            className="mb-3 text-sm text-zinc-600 dark:text-zinc-400"
+          >
+            {canEdit
+              ? isDirty
+                ? "Unsaved changes"
+                : isSaving
+                  ? "Saving preferences…"
+                  : "All changes saved"
+              : ""}
           </p>
           <div className="flex flex-wrap gap-3">
             <button
@@ -347,7 +349,8 @@ export default function NotificationSettingsPage() {
               Sound alerts
             </p>
             <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-              Play a chime when new notifications arrive while the dashboard is open.
+              Play a chime when new notifications arrive while the dashboard is
+              open.
             </p>
           </div>
           <button
@@ -355,7 +358,7 @@ export default function NotificationSettingsPage() {
             role="switch"
             aria-checked={soundEnabled}
             aria-label="Sound alerts"
-            onClick={toggleSound}
+            onClick={handleToggleSound}
             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 ${
               soundEnabled
                 ? "bg-zinc-900 dark:bg-zinc-100"

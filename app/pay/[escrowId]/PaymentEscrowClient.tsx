@@ -7,7 +7,10 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import EscrowCountdown from "@/components/payment/EscrowCountdown";
-import { buildFundingTransactionXdr, submitTransaction } from "@/components/payment/PaymentForm";
+import {
+  buildFundingTransactionXdr,
+  submitTransaction,
+} from "@/components/payment/PaymentForm";
 import { TrustBadge } from "@/components/payment/TrustBadge";
 import { useNetwork } from "@/components/providers/NetworkProvider";
 import TrackingTimelineSkeleton from "@/components/tracking/TrackingTimelineSkeleton";
@@ -16,10 +19,21 @@ import { patchBuyerContact } from "@/lib/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { generateReceiptPDF } from "@/lib/pdf";
 import { isValidContractId } from "@/lib/stellar/contract";
-import { connectFreighter, isFreighterInstalled, signTransaction } from "@/lib/stellar/freighter";
-import { type ContactErrors, validateBuyerContact } from "@/lib/validations/payment";
+import {
+  connectFreighter,
+  isFreighterInstalled,
+  signTransaction,
+} from "@/lib/stellar/freighter";
+import {
+  type ContactErrors,
+  validateBuyerContact,
+} from "@/lib/validations/payment";
 import { Escrow, EscrowStatusConst } from "@/types";
-import { type CurrencyCode, formatCurrency, formatUSDC } from "@/utils/currency";
+import {
+  type CurrencyCode,
+  formatCurrency,
+  formatUSDC,
+} from "@/utils/currency";
 
 const TrackingTimeline = dynamic(
   () => import("@/components/escrow/TrackingTimeline"),
@@ -39,7 +53,10 @@ const DISPLAY_CURRENCIES: Exclude<CurrencyCode, "USDC">[] = [
   "GBP",
 ];
 
-export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientProps) {
+export function PaymentEscrowClient({
+  escrow,
+  escrowId,
+}: PaymentEscrowClientProps) {
   const { t } = useTranslation();
   const [previewCurrency, setPreviewCurrency] =
     useState<Exclude<CurrencyCode, "USDC">>("USD");
@@ -61,22 +78,29 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
   const [hasExpired, setHasExpired] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [paymentStage, setPaymentStage] = useState<"idle" | "authenticating" | "submitting" | "settled">("idle");
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [paymentStage, setPaymentStage] = useState<
+    "idle" | "authenticating" | "submitting" | "settled"
+  >("idle");
 
   const amount = escrow.amount;
-  const fee = useMemo(() => Number(((amount * PLATFORM_FEE_PERCENT) / 100).toFixed(2)), [amount]);
+  const fee = useMemo(
+    () => Number(((amount * PLATFORM_FEE_PERCENT) / 100).toFixed(2)),
+    [amount]
+  );
   const total = useMemo(() => Number((amount + fee).toFixed(2)), [amount, fee]);
   const escrowAddress = escrow.contractAddress?.trim() ?? "";
   const configuredAddress = process.env.NEXT_PUBLIC_CONTRACT_ID?.trim() ?? "";
   const contractAddress = isValidContractId(escrowAddress)
     ? escrowAddress
-    : isValidContractId(configuredAddress) ? configuredAddress : null;
+    : isValidContractId(configuredAddress)
+      ? configuredAddress
+      : null;
 
   const isFunded = escrow.status === EscrowStatusConst.FUNDED;
   // The countdown can expire the escrow client-side before the backend status
   // catches up, so either signal blocks funding.
-  const isExpired = escrow.status === EscrowStatusConst.EXPIRED ||
+  const isExpired =
+    escrow.status === EscrowStatusConst.EXPIRED ||
     (escrow.status === EscrowStatusConst.PENDING && hasExpired);
   const isPayable = escrow.status === EscrowStatusConst.PENDING && !isExpired;
   const statusMessages: Partial<Record<Escrow["status"], string>> = {
@@ -102,14 +126,17 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
           amount,
           protocolFee: fee,
           total,
-          buyerContact: [email.trim(), phone.trim()].filter(Boolean).join(" / "),
+          buyerContact: [email.trim(), phone.trim()]
+            .filter(Boolean)
+            .join(" / "),
           txHash,
         },
         `receipt-${escrowId}.pdf`
       );
       toast.success("Receipt download started");
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Failed to generate receipt";
+      const message =
+        caught instanceof Error ? caught.message : "Failed to generate receipt";
       toast.error(message);
     } finally {
       setIsDownloading(false);
@@ -164,7 +191,9 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
 
       const sourceAccount = publicKey ?? (await connectFreighter());
       if (!sourceAccount || !contractAddress) {
-        throw new Error(t("payment.contractUnavailable") || "Escrow contract is unavailable");
+        throw new Error(
+          t("payment.contractUnavailable") || "Escrow contract is unavailable"
+        );
       }
 
       setPaymentStage("submitting");
@@ -175,14 +204,23 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
         network: network === "mainnet" ? "PUBLIC" : "TESTNET",
       });
       const signedXdr = await signTransaction(xdr, config.networkPassphrase);
-      const hash = await submitTransaction(signedXdr, config.rpcUrl, config.networkPassphrase);
+      const hash = await submitTransaction(
+        signedXdr,
+        config.rpcUrl,
+        config.networkPassphrase
+      );
 
       setTxHash(hash);
       setPaymentStage("settled");
-      setSuccess(`${t("payment.confirmationTitle") || "Payment successful"} — ${hash}`);
+      setSuccess(
+        `${t("payment.confirmationTitle") || "Payment successful"} — ${hash}`
+      );
       toast.success(t("payment.confirmationTitle") || "Payment successful");
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : t("payment.walletSignatureError");
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : t("payment.walletSignatureError");
       setError(message);
       setPaymentStage("idle");
       toast.error(message);
@@ -191,35 +229,15 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
     }
   };
 
-  const handleDownloadReceipt = async () => {
-    if (!txHash) return;
-    try {
-      setIsDownloading(true);
-      await generateReceiptPDF(
-        {
-          escrowId,
-          itemName: escrow.item,
-          amount,
-          protocolFee: fee,
-          total,
-          txHash,
-        },
-        `receipt-${escrowId}.pdf`
-      );
-      toast.success("Receipt downloaded");
-    } catch (caught) {
-      console.error("Receipt download failed:", caught);
-      toast.error("Failed to generate receipt");
-    } finally {
-      setIsDownloading(false);
-    }
-  };
-
   return (
     <section className="space-y-6 rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
       <header>
-        <h1 className="text-3xl font-semibold text-zinc-950 dark:text-zinc-100">{t("payment.completeTitle")}</h1>
-        <p className="mt-1 text-sm text-zinc-500">{t("payment.escrowIdPrefix", { id: escrowId })}</p>
+        <h1 className="text-3xl font-semibold text-zinc-950 dark:text-zinc-100">
+          {t("payment.completeTitle")}
+        </h1>
+        <p className="mt-1 text-sm text-zinc-500">
+          {t("payment.escrowIdPrefix", { id: escrowId })}
+        </p>
       </header>
 
       {isNetworkMismatch ? (
@@ -233,7 +251,8 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
               aria-hidden="true"
             />
             <span>
-              Network mismatch: currently connected to <strong>{network}</strong>, but this escrow requires{" "}
+              Network mismatch: currently connected to{" "}
+              <strong>{network}</strong>, but this escrow requires{" "}
               <strong>{expectedNetwork}</strong>.
             </span>
           </div>
@@ -247,48 +266,68 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
         </div>
       ) : null}
 
-      {escrow.expiresAt && (escrow.status === EscrowStatusConst.PENDING || escrow.status === EscrowStatusConst.EXPIRED) && (
-        <EscrowCountdown
-          expiresAt={escrow.expiresAt}
-          onExpire={handleExpire}
-          forceExpired={escrow.status === EscrowStatusConst.EXPIRED}
-        />
-      )}
+      {escrow.expiresAt &&
+        (escrow.status === EscrowStatusConst.PENDING ||
+          escrow.status === EscrowStatusConst.EXPIRED) && (
+          <EscrowCountdown
+            expiresAt={escrow.expiresAt}
+            onExpire={handleExpire}
+            forceExpired={escrow.status === EscrowStatusConst.EXPIRED}
+          />
+        )}
 
       <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <h2 className="mb-4 text-lg font-medium text-zinc-900 dark:text-zinc-100">{t("payment.orderDetailsTitle")}</h2>
+        <h2 className="mb-4 text-lg font-medium text-zinc-900 dark:text-zinc-100">
+          {t("payment.orderDetailsTitle")}
+        </h2>
         <dl className="space-y-2 text-sm">
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-zinc-600 dark:text-zinc-400">{t("payment.item")}</dt>
-            <dd className="font-medium text-zinc-900 dark:text-zinc-100">{escrow.item}</dd>
+            <dt className="text-zinc-600 dark:text-zinc-400">
+              {t("payment.item")}
+            </dt>
+            <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+              {escrow.item}
+            </dd>
           </div>
           {escrow.description && (
             <div className="flex flex-col gap-2">
-              <dt className="text-zinc-600 dark:text-zinc-400">{t("payment.description")}</dt>
-              <dd 
+              <dt className="text-zinc-600 dark:text-zinc-400">
+                {t("payment.description")}
+              </dt>
+              <dd
                 className="text-sm text-zinc-700 dark:text-zinc-300"
                 dangerouslySetInnerHTML={renderMarkdown(escrow.description)}
               />
             </div>
           )}
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-zinc-600 dark:text-zinc-400">{t("payment.vendorAddress")}</dt>
+            <dt className="text-zinc-600 dark:text-zinc-400">
+              {t("payment.vendorAddress")}
+            </dt>
             <dd className="max-w-55 truncate font-mono text-zinc-900 dark:text-zinc-100">
               {escrow.vendorId}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-zinc-600 dark:text-zinc-400">{t("payment.amount")}</dt>
-            <dd className="font-medium text-zinc-900 dark:text-zinc-100">{formatUSDC(amount)}</dd>
+            <dt className="text-zinc-600 dark:text-zinc-400">
+              {t("payment.amount")}
+            </dt>
+            <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+              {formatUSDC(amount)}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="text-zinc-600 dark:text-zinc-400">
               {t("payment.platformFee", { percent: PLATFORM_FEE_PERCENT })}
             </dt>
-            <dd className="font-medium text-zinc-900 dark:text-zinc-100">{formatUSDC(fee)}</dd>
+            <dd className="font-medium text-zinc-900 dark:text-zinc-100">
+              {formatUSDC(fee)}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-2 dark:border-zinc-800">
-            <dt className="font-semibold text-zinc-900 dark:text-zinc-100">{t("payment.total")}</dt>
+            <dt className="font-semibold text-zinc-900 dark:text-zinc-100">
+              {t("payment.total")}
+            </dt>
             <dd className="text-right font-semibold text-zinc-900 dark:text-zinc-100">
               <span>{formatUSDC(total)}</span>
               <div className="mt-1 flex items-center justify-end gap-2 text-xs font-normal text-zinc-500 dark:text-zinc-400">
@@ -321,7 +360,8 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
             title="Approximate conversion for display only. Settlement occurs on-chain in USDC."
             className="text-right text-xs text-zinc-500 dark:text-zinc-400"
           >
-            Approximate estimate for display only — settlement occurs on-chain in USDC.
+            Approximate estimate for display only — settlement occurs on-chain
+            in USDC.
           </p>
         </dl>
         <div className="mt-4 space-y-1 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
@@ -333,7 +373,11 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
               <span className="sr-only">{t("payment.previewCurrency")}</span>
               <select
                 value={previewCurrency}
-                onChange={(e) => setPreviewCurrency(e.target.value as CurrencyCode)}
+                onChange={(e) =>
+                  setPreviewCurrency(
+                    e.target.value as "USD" | "EUR" | "NGN" | "GBP"
+                  )
+                }
                 className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
               >
                 <option value="USD">USD</option>
@@ -355,21 +399,36 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
       {contractAddress ? (
         <TrustBadge contractAddress={contractAddress} />
       ) : (
-        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <div
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
           {t("payment.contractUnavailable")}
         </div>
       )}
 
       {isPayable ? (
-        <fieldset className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800" aria-describedby="contact-desc">
+        <fieldset
+          className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+          aria-describedby="contact-desc"
+        >
           <legend className="mb-1 text-lg font-medium text-zinc-900 dark:text-zinc-100">
             {t("payment.contactPromptTitle")}
           </legend>
-          <p id="contact-desc" className="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
+          <p
+            id="contact-desc"
+            className="mb-4 text-sm text-zinc-500 dark:text-zinc-400"
+          >
             {t("payment.contactPromptDesc")}
           </p>
           {contactErrors.base ? (
-            <p id="contact-base-error" role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">{contactErrors.base}</p>
+            <p
+              id="contact-base-error"
+              role="alert"
+              className="mb-3 text-sm text-red-600 dark:text-red-400"
+            >
+              {contactErrors.base}
+            </p>
           ) : null}
           <div className="space-y-4">
             <div>
@@ -377,7 +436,10 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
                 htmlFor="buyer-email"
                 className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
-                {t("payment.emailLabel")} <span className="font-normal text-zinc-400">{t("payment.optional")}</span>
+                {t("payment.emailLabel")}{" "}
+                <span className="font-normal text-zinc-400">
+                  {t("payment.optional")}
+                </span>
               </label>
               <input
                 id="buyer-email"
@@ -385,20 +447,34 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  setContactErrors((prev) => ({ ...prev, email: undefined, base: undefined }));
+                  setContactErrors((prev) => ({
+                    ...prev,
+                    email: undefined,
+                    base: undefined,
+                  }));
                 }}
                 placeholder="you@example.com"
                 aria-required="false"
-                aria-invalid={Boolean(contactErrors.email || (contactErrors.base && !email.trim()))}
-                aria-describedby={[
-                  contactErrors.base ? "contact-base-error" : undefined,
-                  contactErrors.email ? "buyer-email-error" : undefined,
-                  "contact-desc",
-                ].filter(Boolean).join(" ") || undefined}
+                aria-invalid={Boolean(
+                  contactErrors.email || (contactErrors.base && !email.trim())
+                )}
+                aria-describedby={
+                  [
+                    contactErrors.base ? "contact-base-error" : undefined,
+                    contactErrors.email ? "buyer-email-error" : undefined,
+                    "contact-desc",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
                 className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-zinc-400 dark:focus:ring-zinc-400 dark:focus-visible:ring-zinc-300"
               />
               {contactErrors.email ? (
-                <p id="buyer-email-error" role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
+                <p
+                  id="buyer-email-error"
+                  role="alert"
+                  className="mt-1 text-sm text-red-600 dark:text-red-400"
+                >
                   {contactErrors.email}
                 </p>
               ) : null}
@@ -421,7 +497,10 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
                 htmlFor="buyer-phone"
                 className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
-                {t("payment.phoneLabel")} <span className="font-normal text-zinc-400">{t("payment.optional")}</span>
+                {t("payment.phoneLabel")}{" "}
+                <span className="font-normal text-zinc-400">
+                  {t("payment.optional")}
+                </span>
               </label>
               <input
                 id="buyer-phone"
@@ -429,20 +508,34 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
                 value={phone}
                 onChange={(e) => {
                   setPhone(e.target.value);
-                  setContactErrors((prev) => ({ ...prev, phone: undefined, base: undefined }));
+                  setContactErrors((prev) => ({
+                    ...prev,
+                    phone: undefined,
+                    base: undefined,
+                  }));
                 }}
                 placeholder="+12125551234"
                 aria-required="false"
-                aria-invalid={Boolean(contactErrors.phone || (contactErrors.base && !phone.trim()))}
-                aria-describedby={[
-                  contactErrors.base ? "contact-base-error" : undefined,
-                  contactErrors.phone ? "buyer-phone-error" : undefined,
-                  "contact-desc",
-                ].filter(Boolean).join(" ") || undefined}
+                aria-invalid={Boolean(
+                  contactErrors.phone || (contactErrors.base && !phone.trim())
+                )}
+                aria-describedby={
+                  [
+                    contactErrors.base ? "contact-base-error" : undefined,
+                    contactErrors.phone ? "buyer-phone-error" : undefined,
+                    "contact-desc",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
                 className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-zinc-400 dark:focus:ring-zinc-400 dark:focus-visible:ring-zinc-300"
               />
               {contactErrors.phone ? (
-                <p id="buyer-phone-error" role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
+                <p
+                  id="buyer-phone-error"
+                  role="alert"
+                  className="mt-1 text-sm text-red-600 dark:text-red-400"
+                >
                   {contactErrors.phone}
                 </p>
               ) : null}
@@ -465,7 +558,10 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
         </>
       ) : null}
       {statusMessage ? (
-        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <div
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
           {t(statusMessage)}
         </div>
       ) : null}
@@ -481,12 +577,12 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
       ) : null}
       {success ? (
         <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <p className="font-medium">{t("payment.confirmationTitle") || "Payment successful"}</p>
+          <p className="font-medium">
+            {t("payment.confirmationTitle") || "Payment successful"}
+          </p>
           {txHash ? (
             <>
-              <p className="mt-1 break-all font-mono text-xs">
-                {txHash}
-              </p>
+              <p className="mt-1 break-all font-mono text-xs">{txHash}</p>
               {paymentStage === "settled" ? (
                 <button
                   type="button"
@@ -520,7 +616,10 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
             >
               {isDownloading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
                   <span aria-live="polite">Preparing receipt...</span>
                 </>
               ) : (
@@ -537,14 +636,16 @@ export function PaymentEscrowClient({ escrow, escrowId }: PaymentEscrowClientPro
       <button
         type="button"
         onClick={handlePayNow}
-        disabled={isPaying || isLoading || !isPayable || paymentStage !== "idle"}
+        disabled={
+          isPaying || isLoading || !isPayable || paymentStage !== "idle"
+        }
         className="inline-flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
       >
-        {isPaying || isLoading ? (
-          paymentStage === "submitting" ? (t("payment.submitting") || "Submitting escrow funds...") : t("payment.waitingForFreighter")
-        ) : (
-          t("payment.payNow")
-        )}
+        {isPaying || isLoading
+          ? paymentStage === "submitting"
+            ? t("payment.submitting") || "Submitting escrow funds..."
+            : t("payment.waitingForFreighter")
+          : t("payment.payNow")}
       </button>
     </section>
   );

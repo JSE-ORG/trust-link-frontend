@@ -23,14 +23,41 @@ export interface EscrowCreateFormProps {
   initialValues?: Partial<EscrowCreateValues>;
 }
 
-export default function EscrowCreateForm({ onSuccess, className = "", initialValues }: EscrowCreateFormProps = {}) {
-  const [values, setValues] = useState<EscrowCreateValues>({
-    itemName: initialValues?.itemName ?? "",
-    priceUSDC: initialValues?.priceUSDC ?? "",
-    description: initialValues?.description ?? "",
-    shippingWindow: initialValues?.shippingWindow ?? shippingOptions[0],
+export default function EscrowCreateForm({
+  onSuccess,
+  className = "",
+  initialValues,
+}: EscrowCreateFormProps = {}) {
+  const [values, setValues] = useState<EscrowCreateValues>(() => {
+    const defaults: EscrowCreateValues = {
+      itemName: initialValues?.itemName ?? "",
+      priceUSDC: initialValues?.priceUSDC ?? "",
+      description: initialValues?.description ?? "",
+      shippingWindow: initialValues?.shippingWindow ?? shippingOptions[0],
+    };
+    if (typeof window === "undefined" || initialValues) return defaults;
+    try {
+      const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw) as Partial<EscrowCreateValues>;
+      return {
+        itemName: typeof parsed.itemName === "string" ? parsed.itemName : "",
+        priceUSDC: typeof parsed.priceUSDC === "string" ? parsed.priceUSDC : "",
+        description:
+          typeof parsed.description === "string" ? parsed.description : "",
+        shippingWindow: shippingOptions.includes(
+          parsed.shippingWindow as ShippingWindow
+        )
+          ? (parsed.shippingWindow as ShippingWindow)
+          : shippingOptions[0],
+      };
+    } catch {
+      return defaults;
+    }
   });
-  const [errors, setErrors] = useState<Partial<Record<keyof EscrowCreateValues, string>>>({});
+  const [errors, setErrors] = useState<
+    Partial<Record<keyof EscrowCreateValues, string>>
+  >({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitLocked, setSubmitLocked] = useState(false);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
@@ -39,29 +66,7 @@ export default function EscrowCreateForm({ onSuccess, className = "", initialVal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const submittingRef = useRef(false);
   const qrRef = useRef<HTMLDivElement>(null);
-  const hasRestoredRef = useRef(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
-      if (raw && !initialValues) {
-        const parsed = JSON.parse(raw) as Partial<EscrowCreateValues>;
-        setValues({
-          itemName: typeof parsed.itemName === "string" ? parsed.itemName : "",
-          priceUSDC: typeof parsed.priceUSDC === "string" ? parsed.priceUSDC : "",
-          description: typeof parsed.description === "string" ? parsed.description : "",
-          shippingWindow: shippingOptions.includes(parsed.shippingWindow as ShippingWindow)
-            ? (parsed.shippingWindow as ShippingWindow)
-            : shippingOptions[0],
-        });
-      }
-    } catch {
-      // ignore malformed draft storage
-    } finally {
-      hasRestoredRef.current = true;
-    }
-  }, [initialValues]);
+  const hasRestoredRef = useRef(true);
 
   useEffect(() => {
     if (!hasRestoredRef.current || typeof window === "undefined") return;
@@ -72,7 +77,10 @@ export default function EscrowCreateForm({ onSuccess, className = "", initialVal
     }
   }, [values]);
 
-  const updateField = <K extends keyof EscrowCreateValues>(field: K, value: EscrowCreateValues[K]): void => {
+  const updateField = <K extends keyof EscrowCreateValues>(
+    field: K,
+    value: EscrowCreateValues[K]
+  ): void => {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
@@ -85,7 +93,10 @@ export default function EscrowCreateForm({ onSuccess, className = "", initialVal
 
   const downloadQR = async (): Promise<void> => {
     try {
-      await downloadQrCode(qrRef.current?.querySelector("svg"), "escrow-qr.png");
+      await downloadQrCode(
+        qrRef.current?.querySelector("svg"),
+        "escrow-qr.png"
+      );
       toast.success("QR code downloaded");
     } catch {
       toast.error("Could not download QR code. Please try again.");
@@ -122,7 +133,8 @@ export default function EscrowCreateForm({ onSuccess, className = "", initialVal
         shippingWindow: result.data.shippingWindow,
       };
       const response = await createEscrow(payload);
-      if (!response.url || !/^https?:\/\//i.test(response.url)) throw new Error("The escrow service returned an invalid URL.");
+      if (!response.url || !/^https?:\/\//i.test(response.url))
+        throw new Error("The escrow service returned an invalid URL.");
       try {
         window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
       } catch {
@@ -132,7 +144,11 @@ export default function EscrowCreateForm({ onSuccess, className = "", initialVal
       setIsModalOpen(true);
       onSuccess?.(response.url);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
     } finally {
       submittingRef.current = false;
       setSubmitLocked(false);
@@ -141,16 +157,48 @@ export default function EscrowCreateForm({ onSuccess, className = "", initialVal
   };
 
   return (
-    <div className={`mx-auto w-full max-w-2xl rounded-[32px] border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-8 ${className}`}>
+    <div
+      className={`mx-auto w-full max-w-2xl rounded-[32px] border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-8 ${className}`}
+    >
       <form onSubmit={onSubmit} className="space-y-5">
-        <EscrowCreateFormFields values={values} errors={errors} disabled={isSubmitting || submitLocked} onChange={updateField} />
-        {submitError ? <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{submitError}</p> : null}
-        <button type="submit" disabled={isSubmitting || submitLocked} className="inline-flex w-full items-center justify-center rounded-full bg-zinc-950 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
+        <EscrowCreateFormFields
+          values={values}
+          errors={errors}
+          disabled={isSubmitting || submitLocked}
+          onChange={updateField}
+        />
+        {submitError ? (
+          <p
+            role="alert"
+            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {submitError}
+          </p>
+        ) : null}
+        <button
+          type="submit"
+          disabled={isSubmitting || submitLocked}
+          className="inline-flex w-full items-center justify-center rounded-full bg-zinc-950 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+        >
           {isSubmitting ? "Creating link..." : "Create escrow link"}
         </button>
       </form>
-      {resultUrl ? <EscrowCreateFormResult resultUrl={resultUrl} copyStatus={copyStatus} onCopy={copyResultUrl} onDownloadQR={downloadQR} qrRef={qrRef} /> : null}
-      {resultUrl ? <ShareModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} url={resultUrl} /> : null}
+      {resultUrl ? (
+        <EscrowCreateFormResult
+          resultUrl={resultUrl}
+          copyStatus={copyStatus}
+          onCopy={copyResultUrl}
+          onDownloadQR={downloadQR}
+          qrRef={qrRef}
+        />
+      ) : null}
+      {resultUrl ? (
+        <ShareModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          url={resultUrl}
+        />
+      ) : null}
     </div>
   );
 }

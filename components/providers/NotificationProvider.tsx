@@ -16,7 +16,6 @@ import {
   deriveNotifications,
   getReadIds,
   getSoundAlertsEnabled,
-  playNotificationChime,
   saveReadIds,
 } from "@/lib/notifications";
 import {
@@ -76,7 +75,8 @@ export function NotificationProvider({
   // WalletProvider writes the JWT to storage; falling back to storage keeps the
   // provider usable on its own (and in tests) without a wallet ancestor.
   const sessionToken =
-    wallet?.token ?? (typeof window === "undefined" ? null : readSessionToken());
+    wallet?.token ??
+    (typeof window === "undefined" ? null : readSessionToken());
   const [raw, setRaw] = useState<Omit<AppNotification, "read">[]>([]);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
@@ -257,17 +257,14 @@ export function NotificationProvider({
     if (getSoundAlertsEnabled()) playNotificationChime();
   }, [unreadCount]);
 
-  const markAsRead = useCallback(
-    (id: string) => {
-      setReadIds((prev) => {
-        const next = new Set(prev);
-        next.add(id);
-        saveReadIds(next);
-        return next;
-      });
-    },
-    []
-  );
+  const markAsRead = useCallback((id: string) => {
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      saveReadIds(next);
+      return next;
+    });
+  }, []);
 
   const markAllAsRead = useCallback(() => {
     setReadIds((prev) => {
@@ -299,6 +296,8 @@ export function NotificationProvider({
 export function useNotifications() {
   const ctx = useContext(NotificationContext);
   if (!ctx)
-    throw new Error("useNotifications must be used within NotificationProvider");
+    throw new Error(
+      "useNotifications must be used within NotificationProvider"
+    );
   return ctx;
 }

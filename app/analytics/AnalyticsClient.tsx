@@ -16,7 +16,9 @@ import { startTransition, Suspense, useEffect, useMemo, useState } from "react";
 
 import { useSubscription } from "@/components/providers/SubscriptionProvider";
 import ProGate from "@/components/subscription/ProGate";
-import FetchErrorState, { getFetchErrorMessage } from "@/components/ui/FetchErrorState";
+import FetchErrorState, {
+  getFetchErrorMessage,
+} from "@/components/ui/FetchErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { getVendorEscrows } from "@/lib/api";
 import { SESSION_KEY } from "@/lib/session";
@@ -25,7 +27,11 @@ import { EscrowStatusConst } from "@/types";
 
 type AnalyticsTimeframe = "7d" | "30d" | "90d";
 
-const TIMEFRAME_OPTIONS: { value: AnalyticsTimeframe; label: string; days: number }[] = [
+const TIMEFRAME_OPTIONS: {
+  value: AnalyticsTimeframe;
+  label: string;
+  days: number;
+}[] = [
   { value: "7d", label: "7d", days: 7 },
   { value: "30d", label: "30d", days: 30 },
   { value: "90d", label: "90d", days: 90 },
@@ -67,7 +73,10 @@ function buildChartBuckets(escrows: Escrow[], timeframe: AnalyticsTimeframe) {
       const bucketEnd = endMs - w * 6 * msPerDay;
       const bucketStart = bucketEnd - 6 * msPerDay;
       const d = new Date(bucketEnd);
-      const label = d.toLocaleString("default", { month: "short", day: "numeric" });
+      const label = d.toLocaleString("default", {
+        month: "short",
+        day: "numeric",
+      });
       const count = escrows.filter((e) => {
         const t = new Date(e.createdAt).getTime();
         return t > bucketStart && t <= bucketEnd;
@@ -83,7 +92,9 @@ function buildChartBuckets(escrows: Escrow[], timeframe: AnalyticsTimeframe) {
     const label = d.toLocaleString("default", { month: "short" });
     const count = escrows.filter((e) => {
       const c = new Date(e.createdAt);
-      return c.getFullYear() === d.getFullYear() && c.getMonth() === d.getMonth();
+      return (
+        c.getFullYear() === d.getFullYear() && c.getMonth() === d.getMonth()
+      );
     }).length;
     buckets.push({ label, count });
   }
@@ -100,35 +111,47 @@ function computeStats(escrows: Escrow[], timeframe: AnalyticsTimeframe) {
   const totalValue = escrows.reduce((sum, e) => sum + (e.amount ?? 0), 0);
   const completed = byStatus[EscrowStatusConst.COMPLETED] ?? 0;
   const disputed = byStatus[EscrowStatusConst.DISPUTED] ?? 0;
-  const successRate =
-    total > 0 ? Math.round((completed / total) * 100) : 0;
-  const disputeRate =
-    total > 0 ? Math.round((disputed / total) * 100) : 0;
+  const successRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const disputeRate = total > 0 ? Math.round((disputed / total) * 100) : 0;
 
   const months = buildChartBuckets(escrows, timeframe);
 
-  return { total, byStatus, totalValue, completed, disputed, successRate, disputeRate, months };
+  return {
+    total,
+    byStatus,
+    totalValue,
+    completed,
+    disputed,
+    successRate,
+    disputeRate,
+    months,
+  };
 }
 
 const STATUS_META: Record<EscrowStatus, { label: string; color: string }> = {
-  [EscrowStatusConst.PENDING]:   { label: "Pending",   color: "bg-zinc-400" },
-  [EscrowStatusConst.FUNDED]:    { label: "Funded",    color: "bg-blue-500" },
-  [EscrowStatusConst.SHIPPED]:   { label: "Shipped",   color: "bg-indigo-500" },
-  [EscrowStatusConst.COMPLETED]: { label: "Completed", color: "bg-emerald-500" },
-  [EscrowStatusConst.DISPUTED]:  { label: "Disputed",  color: "bg-red-500" },
-  [EscrowStatusConst.RELEASED]:  { label: "Released",  color: "bg-green-500" },
-  [EscrowStatusConst.REFUNDED]:  { label: "Refunded",  color: "bg-orange-400" },
-  [EscrowStatusConst.EXPIRED]:   { label: "Expired",   color: "bg-zinc-300" },
+  [EscrowStatusConst.PENDING]: { label: "Pending", color: "bg-zinc-400" },
+  [EscrowStatusConst.FUNDED]: { label: "Funded", color: "bg-blue-500" },
+  [EscrowStatusConst.SHIPPED]: { label: "Shipped", color: "bg-indigo-500" },
+  [EscrowStatusConst.COMPLETED]: {
+    label: "Completed",
+    color: "bg-emerald-500",
+  },
+  [EscrowStatusConst.DISPUTED]: { label: "Disputed", color: "bg-red-500" },
+  [EscrowStatusConst.RELEASED]: { label: "Released", color: "bg-green-500" },
+  [EscrowStatusConst.REFUNDED]: { label: "Refunded", color: "bg-orange-400" },
+  [EscrowStatusConst.EXPIRED]: { label: "Expired", color: "bg-zinc-300" },
 };
 
 function AnalyticsContent({ escrows }: { escrows: Escrow[] }) {
   const [timeframe, setTimeframe] = useState<AnalyticsTimeframe>("30d");
+  const [nowMs] = useState(() => Date.now());
 
   const filteredEscrows = useMemo(() => {
-    const days = TIMEFRAME_OPTIONS.find((opt) => opt.value === timeframe)?.days ?? 30;
-    const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+    const days =
+      TIMEFRAME_OPTIONS.find((opt) => opt.value === timeframe)?.days ?? 30;
+    const cutoffMs = nowMs - days * 24 * 60 * 60 * 1000;
     return escrows.filter((e) => new Date(e.createdAt).getTime() >= cutoffMs);
-  }, [escrows, timeframe]);
+  }, [escrows, timeframe, nowMs]);
 
   const stats = computeStats(filteredEscrows, timeframe);
   const maxMonth = Math.max(...stats.months.map((m) => m.count), 1);
@@ -162,7 +185,9 @@ function AnalyticsContent({ escrows }: { escrows: Escrow[] }) {
     },
     {
       label: "Active (Funded + Shipped)",
-      value: (stats.byStatus[EscrowStatusConst.FUNDED] ?? 0) + (stats.byStatus[EscrowStatusConst.SHIPPED] ?? 0),
+      value:
+        (stats.byStatus[EscrowStatusConst.FUNDED] ?? 0) +
+        (stats.byStatus[EscrowStatusConst.SHIPPED] ?? 0),
       icon: <Truck className="h-5 w-5" />,
       color: "text-indigo-500 bg-indigo-50 dark:bg-indigo-950/40",
     },
@@ -239,7 +264,10 @@ function AnalyticsContent({ escrows }: { escrows: Escrow[] }) {
         </h2>
         <div className="flex items-end gap-3">
           {stats.months.map((m) => (
-            <div key={m.label} className="flex flex-1 flex-col items-center gap-1">
+            <div
+              key={m.label}
+              className="flex flex-1 flex-col items-center gap-1"
+            >
               <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 {m.count}
               </span>
@@ -322,7 +350,9 @@ function AnalyticsPageContent() {
     getVendorEscrows(token)
       .then(setEscrows)
       .catch((caught) => {
-        setError(getFetchErrorMessage(caught, "Failed to load analytics data."));
+        setError(
+          getFetchErrorMessage(caught, "Failed to load analytics data.")
+        );
       })
       .finally(() => setIsLoading(false));
   }, [isChecking, isPro, planLoading]);
@@ -368,7 +398,12 @@ function AnalyticsPageContent() {
                 getVendorEscrows(token)
                   .then(setEscrows)
                   .catch((caught) => {
-                    setError(getFetchErrorMessage(caught, "Failed to load analytics data."));
+                    setError(
+                      getFetchErrorMessage(
+                        caught,
+                        "Failed to load analytics data."
+                      )
+                    );
                   })
                   .finally(() => setIsLoading(false));
               }}
@@ -391,7 +426,10 @@ function AnalyticsPageContent() {
         {/* Link to upgrade if not pro */}
         {!isPro && (
           <p className="mt-6 text-center text-sm text-zinc-400 dark:text-zinc-500">
-            <Link href="/pricing" className="underline underline-offset-2 hover:text-zinc-600">
+            <Link
+              href="/pricing"
+              className="underline underline-offset-2 hover:text-zinc-600"
+            >
               View all Pro features →
             </Link>
           </p>
