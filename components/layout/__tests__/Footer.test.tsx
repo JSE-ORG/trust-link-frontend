@@ -30,8 +30,15 @@ describe("Footer", () => {
   });
 
   it("matches snapshot", () => {
-    const { container } = render(<Footer />);
-    expect(container).toMatchSnapshot();
+    // Match the snapshot year without freezing the dynamic-year test below.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 5, 1));
+      const { container } = render(<Footer />);
+      expect(container).toMatchSnapshot();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("displays copyright year dynamically", () => {
